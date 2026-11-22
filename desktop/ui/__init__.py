@@ -41,7 +41,8 @@ def _save_prefs(data: dict) -> None:
 
 from desktop.ui.base import SECTION_HINTS, Section          # noqa: E402
 from desktop.ui.components import (clear_tree, fit_columns,  # noqa: E402
-                                   log, make_text, make_tree, set_tree)
+                                   log, make_text, make_tree, set_tree,
+                                   toggle_empty)
 from desktop.ui.pages import SECTION_CLASSES                 # noqa: E402
 from desktop.ui.shell import NAV, NAV_GROUPS, DesktopApp, main  # noqa: E402
 from desktop.ui.utils import _fmt_size                       # noqa: E402

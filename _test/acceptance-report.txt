@@ -1052,11 +1052,11 @@ REPORT_JSON_BEGIN
  ],
  "issues": [],
  "chain": {
-  "total": 41,
+  "total": 43,
   "shelf_view": {
    "view": "cover",
-   "cover_cards": 41,
-   "books": 41
+   "cover_cards": 43,
+   "books": 43
   },
   "filter": {
    "query": "唐诗三百首",
@@ -1142,7 +1142,8 @@ REPORT_JSON_BEGIN
   "04b-cover-dark.png",
   "05-settings.png",
   "06-narrow.png",
-  "07-immersive.png"
+  "07-immersive.png",
+  "09-english.png"
  ]
 }
 REPORT_JSON_END

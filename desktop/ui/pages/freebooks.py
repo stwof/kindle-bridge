@@ -21,12 +21,13 @@ except ImportError:
     ttkb = None
     ToastNotification = None
 
+from desktop import i18n
 from desktop import services as svc
 from desktop import theme
 from desktop.epubdoc import Chapter
 from desktop.ui.base import Section
 from desktop.ui.components import (clear_tree, fit_columns, log, make_text,
-                                   make_tree, set_tree)
+                                   make_tree, set_tree, toggle_empty)
 from desktop.ui.media import play_wav
 from desktop.ui.utils import _fmt_size
 
@@ -43,6 +44,10 @@ class FreeBooksSection(Section):
         left = theme.card(body)
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
         left.grid_rowconfigure(1, weight=1)
+        self.empty_hint = theme.empty(
+            left, i18n.t("empty.freebooks.title"),
+            i18n.t("empty.freebooks.hint"), glyph="⌕")
+        self.empty_hint.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.8)
         search = tk.Frame(left, bg=theme.CARD)
         search.grid(row=0, column=0, sticky="ew", padx=14, pady=12)
         self.q = ttk.Entry(search, width=22)
@@ -54,14 +59,14 @@ class FreeBooksSection(Section):
         self.lang = tk.StringVar(value="")
         ttk.Combobox(search, textvariable=self.lang, width=8,
                      values=["", "zh", "en", "fr", "de"]).pack(side="left", padx=3)
-        ttk.Button(search, text="搜索", style="Primary.TButton",
+        ttk.Button(search, text=i18n.t("btn.search"), style="Primary.TButton",
                    command=self.do_search).pack(side="left", padx=6)
-        ttk.Button(search, text="下一页", style="Ghost.TButton",
+        ttk.Button(search, text=i18n.t("btn.next_page"), style="Ghost.TButton",
                    command=self.next_page).pack(side="left")
         box, self.results = make_tree(left, ["书名", "作者", "来源", "语言", "格式"],
                                       [280, 150, 120, 70, 80], height=15)
         box.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 8))
-        ttk.Button(left, text="下载选中书目", style="Success.TButton",
+        ttk.Button(left, text=i18n.t("btn.enqueue"), style="Success.TButton",
                    command=self.enqueue).grid(row=2, column=0, sticky="w", padx=14, pady=(0, 14))
 
         right = tk.Frame(body, bg=theme.BG)
@@ -143,6 +148,7 @@ class FreeBooksSection(Section):
             rows.append((b.get("title", ""), b.get("author", ""), b.get("source", ""),
                          b.get("lang", ""), (b.get("format") or b.get("ext") or "").upper()))
         set_tree(self.results, rows)
+        toggle_empty(self.empty_hint, bool(rows))
 
     def enqueue(self) -> None:
         sel = self.results.selection()

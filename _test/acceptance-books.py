@@ -509,6 +509,17 @@ def main() -> int:
             grab("07-immersive.png")
             reader.toggle_immersive()
             pump(app, 10)
+            # 英文界面：导航 / 页头 / 工具栏文案切换
+            app.toggle_language()
+            pump(app, 15)
+            if getattr(app, "_toast", None) is not None:
+                try:
+                    app._toast.hide_toast()
+                except Exception:
+                    pass
+            grab("09-english.png")
+            app.toggle_language()
+            pump(app, 10)
             app.geometry("960x620")
             pump(app, 15)
             grab("06-narrow.png")

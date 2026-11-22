@@ -21,12 +21,13 @@ except ImportError:
     ttkb = None
     ToastNotification = None
 
+from desktop import i18n
 from desktop import services as svc
 from desktop import theme
 from desktop.epubdoc import Chapter
 from desktop.ui.base import Section
 from desktop.ui.components import (clear_tree, fit_columns, log, make_text,
-                                   make_tree, set_tree)
+                                   make_tree, set_tree, toggle_empty)
 from desktop.ui.media import play_wav
 from desktop.ui.utils import _fmt_size
 
@@ -35,7 +36,7 @@ class NotesSection(Section):
     key, title, subtitle = "notes", "笔记与生词", "CLIPPINGS & VOCABULARY"
 
     def build(self) -> None:
-        ttk.Button(self.actions, text="刷新", style="Ghost.TButton",
+        ttk.Button(self.actions, text=i18n.t("btn.refresh"), style="Ghost.TButton",
                    command=self.refresh).pack(side="right")
         nb = ttk.Notebook(self.frame)
         nb.pack(fill="both", expand=True, padx=26, pady=(0, 22))
@@ -53,6 +54,10 @@ class NotesSection(Section):
         left = theme.card(parent)
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
         left.grid_rowconfigure(1, weight=1)
+        self.empty_hint = theme.empty(
+            left, i18n.t("empty.notes.title"), i18n.t("empty.notes.hint"),
+            glyph="✎")
+        self.empty_hint.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.8)
         self.hfilter = ttk.Entry(left)
         self.hfilter.grid(row=0, column=0, sticky="ew", padx=14, pady=12)
         self.hfilter.bind("<KeyRelease>", lambda e: self._filter_highlights())
@@ -102,6 +107,7 @@ class NotesSection(Section):
         self.hrows = [g for g in getattr(self, "hdata", []) if not q or q in g.get("title", "").lower()]
         set_tree(self.hgroups, [(g.get("title", ""), g.get("author", ""),
                                  str(len(g.get("items") or []))) for g in self.hrows])
+        toggle_empty(self.empty_hint, bool(self.hrows))
 
     def _on_group(self, _event) -> None:
         sel = self.hgroups.selection()

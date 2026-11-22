@@ -21,6 +21,7 @@ except ImportError:
     ttkb = None
     ToastNotification = None
 
+from desktop import i18n
 from desktop import logs
 from desktop import services as svc
 from desktop import theme
@@ -82,24 +83,39 @@ class ReaderSection(Section):
         bar = tk.Frame(toolbar, bg=theme.CARD)
         self.toolbar_bar = bar
         bar.pack(fill="x", padx=12, pady=9)
-        theme.button(bar, "书架", self.toggle_side_panels,
-                     bootstyle="secondary link").pack(side="left")
-        theme.button(bar, "上一页", self.prev,
-                     bootstyle="secondary outline").pack(side="left", padx=4)
-        theme.button(bar, "下一页", self.next,
-                     bootstyle="secondary outline").pack(side="left")
+        self._tb_widgets: dict[str, tk.Widget] = {}
+        self._tb_widgets["shelf"] = theme.button(
+            bar, i18n.t("reader.shelf"), self.toggle_side_panels,
+            bootstyle="secondary link")
+        self._tb_widgets["shelf"].pack(side="left")
+        self._tb_widgets["prev"] = theme.button(
+            bar, i18n.t("reader.prev"), self.prev,
+            bootstyle="secondary outline")
+        self._tb_widgets["prev"].pack(side="left", padx=4)
+        self._tb_widgets["next"] = theme.button(
+            bar, i18n.t("reader.next"), self.next,
+            bootstyle="secondary outline")
+        self._tb_widgets["next"].pack(side="left")
         self.chapter_label = tk.Label(bar, text="未打开书籍", bg=theme.CARD,
                                       fg=theme.MUTED, font=theme.font(10))
         self.chapter_label.pack(side="left", padx=14)
         # side="right" 按 pack 先后从右往左排；先放重要动作，避免窄窗口被挤成 0 宽
-        theme.button(bar, "加书签", self.add_bookmark,
-                     bootstyle="primary").pack(side="right", padx=(4, 0))
-        theme.button(bar, "朗读", self.speak_page,
-                     bootstyle="secondary outline").pack(side="right", padx=4)
-        theme.button(bar, "查词", self.focus_dictionary,
-                     bootstyle="info outline").pack(side="right", padx=4)
-        theme.button(bar, "Aa 设置", self.open_settings,
-                     bootstyle="secondary outline").pack(side="right", padx=4)
+        self._tb_widgets["bookmark"] = theme.button(
+            bar, i18n.t("reader.bookmark"), self.add_bookmark,
+            bootstyle="primary")
+        self._tb_widgets["bookmark"].pack(side="right", padx=(4, 0))
+        self._tb_widgets["speak"] = theme.button(
+            bar, i18n.t("reader.speak"), self.speak_page,
+            bootstyle="secondary outline")
+        self._tb_widgets["speak"].pack(side="right", padx=4)
+        self._tb_widgets["dict"] = theme.button(
+            bar, i18n.t("reader.dict"), self.focus_dictionary,
+            bootstyle="info outline")
+        self._tb_widgets["dict"].pack(side="right", padx=4)
+        self._tb_widgets["settings"] = theme.button(
+            bar, i18n.t("reader.settings"), self.open_settings,
+            bootstyle="secondary outline")
+        self._tb_widgets["settings"].pack(side="right", padx=4)
         theme.button(bar, "＋", self.font_up,
                      bootstyle="secondary outline", width=3).pack(side="right", padx=2)
         theme.button(bar, "−", self.font_down,
@@ -368,8 +384,10 @@ class ReaderSection(Section):
         menu.add_separator()
         menu.add_command(label="复制", command=self.copy_selection)
         # 页头右上角：专注模式入口（沉浸时页头隐藏，用 Esc 或悬浮按钮退出）
-        theme.button(self.actions, "专注模式", self.toggle_immersive,
-                     bootstyle="secondary outline").pack(side="right", padx=4)
+        self._tb_widgets["immersive"] = theme.button(
+            self.actions, i18n.t("reader.immersive"), self.toggle_immersive,
+            bootstyle="secondary outline")
+        self._tb_widgets["immersive"].pack(side="right", padx=4)
         self._immersive_btn = tk.Button(
             center, text="退出专注  Esc", command=self.toggle_immersive,
             bg="#0F172A", fg="#FFFFFF", bd=0, relief="flat", padx=10, pady=4,
@@ -2207,6 +2225,37 @@ class ReaderSection(Section):
         self.render()
         self.app.after(40, lambda: self.reader_text.see(
             f"{next((ln for ln, p in self.line_map.items() if p >= self.para), 1)}.0"))
+
+    def retranslate(self) -> None:
+        """语言切换时刷新页头与工具栏按钮（其余文案重启后生效）。"""
+        super().retranslate()
+        for key, widget in getattr(self, "_tb_widgets", {}).items():
+            try:
+                widget.configure(text=i18n.t(f"reader.{key}"))
+            except tk.TclError:
+                pass
+
+    def close_overlays(self) -> bool:
+        """Esc 时按优先级关闭：设置 → 快捷键 → 词典浮层 → 专注模式。"""
+        handled = False
+        if self._settings_win is not None:
+            self._close_settings()
+            handled = True
+        if getattr(self, "_shortcuts_win", None) is not None:
+            try:
+                if self._shortcuts_win.winfo_exists():
+                    self._shortcuts_win.destroy()
+                    handled = True
+            except tk.TclError:
+                pass
+            self._shortcuts_win = None
+        if self._dict_popup is not None:
+            self._dict_popup_close(self._dict_popup)
+            handled = True
+        if getattr(self, "_immersive", False):
+            self.toggle_immersive()
+            handled = True
+        return handled
 
     def on_hide(self) -> None:
         self._flush_reading_stats()

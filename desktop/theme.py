@@ -285,6 +285,15 @@ def setup(root: tk.Tk) -> None:
                     troughcolor="#E5E9F0", borderwidth=0, thickness=7,
                     borderradius=RADIUS["sm"])
 
+    # ---- 键盘焦点可见：ttk 控件聚焦时描边/浅色边切主色 ----
+    for name in ("TButton", "TEntry", "TCombobox", "Treeview", "TNotebook"):
+        try:
+            style.map(name, bordercolor=[("focus", PRIMARY)],
+                      lightcolor=[("focus", PRIMARY)],
+                      darkcolor=[("focus", PRIMARY)])
+        except tk.TclError:  # 某些主题缺少这些元素时忽略
+            pass
+
 
 def card(parent, style: str = "Card.TFrame", **kw) -> tk.Frame:
     """统一的圆角卡片容器。

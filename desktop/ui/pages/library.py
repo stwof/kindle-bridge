@@ -21,12 +21,13 @@ except ImportError:
     ttkb = None
     ToastNotification = None
 
+from desktop import i18n
 from desktop import services as svc
 from desktop import theme
 from desktop.epubdoc import Chapter
 from desktop.ui.base import Section
 from desktop.ui.components import (clear_tree, fit_columns, log, make_text,
-                                   make_tree, set_tree)
+                                   make_tree, set_tree, toggle_empty)
 from desktop.ui.media import play_wav
 from desktop.ui.utils import _fmt_size
 
@@ -35,11 +36,11 @@ class LibrarySection(Section):
     key, title, subtitle = "library", "书库", "DEVICE LIBRARY"
 
     def build(self) -> None:
-        ttk.Button(self.actions, text="刷新书库", style="Ghost.TButton",
+        ttk.Button(self.actions, text=i18n.t("btn.refresh_library"), style="Ghost.TButton",
                    command=self.refresh).pack(side="right", padx=4)
-        ttk.Button(self.actions, text="打开导出目录", style="TButton",
+        ttk.Button(self.actions, text=i18n.t("btn.open_export"), style="TButton",
                    command=lambda: svc.open_path(svc.OUT_DIR)).pack(side="right", padx=4)
-        ttk.Button(self.actions, text="批量转换", style="Primary.TButton",
+        ttk.Button(self.actions, text=i18n.t("btn.batch_convert"), style="Primary.TButton",
                    command=self.convert_selected).pack(side="right", padx=4)
 
         body = tk.Frame(self.frame, bg=theme.BG)
@@ -65,6 +66,10 @@ class LibrarySection(Section):
         self.detail = tk.Label(card, text="选中一本书查看详情", bg=theme.CARD,
                                fg=theme.MUTED, font=theme.font(9), anchor="w")
         self.detail.grid(row=2, column=0, sticky="ew", padx=14, pady=(0, 12))
+        self.empty_hint = theme.empty(
+            card, i18n.t("empty.library.title"), i18n.t("empty.library.hint"),
+            i18n.t("empty.library.action"), lambda: self.app.show("deliver"), glyph="▤")
+        self.empty_hint.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.82)
         self.rows = []
 
     def on_show(self) -> None:
@@ -88,6 +93,7 @@ class LibrarySection(Section):
             rows.append((b.get("title", ""), b.get("author", ""), b.get("ext", "").lstrip(".").upper(),
                          b.get("drm") or "无", _fmt_size(b.get("size", 0))))
         set_tree(self.tree, rows)
+        toggle_empty(self.empty_hint, bool(rows))
 
     def on_select(self, _event) -> None:
         sel = self.tree.selection()

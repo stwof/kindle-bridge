@@ -105,3 +105,17 @@ def log(txt: tk.Text, message: str) -> None:
         txt.configure(state="disabled")
     except tk.TclError:
         pass
+
+
+def toggle_empty(box, has_data: bool) -> None:
+    """统一空状态显隐：有数据隐藏，无数据居中覆盖在列表区域。"""
+    if box is None:
+        return
+    try:
+        if has_data:
+            box.place_forget()
+        else:
+            box.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.82)
+            box.lift()
+    except tk.TclError:
+        pass

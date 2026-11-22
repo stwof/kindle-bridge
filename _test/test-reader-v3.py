@@ -353,6 +353,61 @@ def main():
         chk(float(st.get("seconds") or 0) >= 60, "阅读时长写入统计文件")
         chk(int(st.get("pages") or 0) >= 3, "翻页数写入统计文件")
 
+        # 8) 统一空状态 / 全局快捷键 / Esc 关闭浮层 / 焦点态
+        lib = app.sections["library"]
+        lib.rows = []
+        lib.filter_rows()
+        app.update()
+        chk(lib.empty_hint.winfo_manager() == "place",
+            "书库无数据时显示统一空状态")
+        lib.rows = [{"title": "测试书", "author": "作者", "ext": ".epub",
+                     "drm": "", "size": 1024}]
+        lib.filter_rows()
+        app.update()
+        chk(lib.empty_hint.winfo_manager() != "place", "书库有数据时隐藏空状态")
+
+        chk(bool(app.bind_all("<Escape>")), "全局 Esc 已绑定")
+        app.show("dashboard")
+        app.update()
+        app.event_generate("<Control-Key-2>")
+        app.update()
+        chk(app.current_key == "reader", "Ctrl+2 切到阅读器")
+
+        if reader._settings_win is not None:
+            reader._close_settings()
+        reader.open_settings()
+        app.update()
+        chk(reader._settings_win is not None, "设置面板已打开")
+        chk(reader.close_overlays() is True, "close_overlays 报告已处理")
+        chk(reader._settings_win is None, "关闭浮层后设置面板消失")
+
+        kb_style = getattr(app, "kb_style", None)
+        if kb_style is not None:
+            mapping = kb_style.map("TEntry")
+            focused = any(k == "bordercolor" and any(str(x[0]) == "focus" for x in v)
+                          for k, v in mapping.items())
+            chk(focused, "ttk 控件注册 focus 描边")
+
+        # 9) i18n：双语取词、导航/页头热切换、偏好持久化
+        from desktop import i18n as i18n_mod
+        i18n_mod.set_lang("zh")
+        chk(i18n_mod.t("nav.reader") == "阅读器", "中文导航文案")
+        app.toggle_language()
+        app.update()
+        chk(i18n_mod.lang() == "en", "语言切到英文")
+        chk("Reader" in str(app.nav_buttons["reader"]["label"].cget("text")),
+            "导航文案随语言刷新")
+        chk("Reader" in str(reader.header_title.cget("text")), "页头标题随语言刷新")
+        chk("Prev" in str(reader._tb_widgets["prev"].cget("text")),
+            "阅读器工具栏随语言刷新")
+        app.toggle_language()
+        app.update()
+        chk(i18n_mod.lang() == "zh", "语言切回中文")
+        chk(i18n_mod.t("nav.reader") == "阅读器", "中文文案恢复")
+        with open(prefs_path, encoding="utf-8") as f:
+            prefs = json.load(f)
+        chk(prefs.get("ui_lang") == "zh", "语言偏好写入偏好文件")
+
         chk(not errors, f"Tk 回调无异常（{errors}）")
     finally:
         if app is not None:

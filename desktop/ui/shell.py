@@ -17,6 +17,7 @@ except ImportError:
     ttkb = None
     ToastNotification = None
 
+from desktop import i18n
 from desktop import logs
 from desktop import services as svc
 from desktop import theme
@@ -36,11 +37,11 @@ NAV = [
     ("guide", "使用说明", "GUIDE"),
 ]
 
-# 侧栏分组：降低 10 个入口的视觉噪音
+# 侧栏分组：降低 10 个入口的视觉噪音（group 用 i18n key，渲染时取当前语言）
 NAV_GROUPS = [
-    ("工作区", ["dashboard", "reader", "library"]),
-    ("转换与输出", ["deliver", "convert", "voice", "export"]),
-    ("发现与整理", ["freebooks", "notes", "guide"]),
+    ("navgroup.workspace", ["dashboard", "reader", "library"]),
+    ("navgroup.output", ["deliver", "convert", "voice", "export"]),
+    ("navgroup.discover", ["freebooks", "notes", "guide"]),
 ]
 
 
@@ -65,6 +66,7 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self.report_callback_exception = self._callback_error
 
         self.prefs = _load_prefs()
+        i18n.set_lang(self.prefs.get("ui_lang", "zh"))
         self.sections: dict[str, Section] = {}
         self.current_key = ""
         self._toast_job = ""
@@ -128,14 +130,17 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         nav_box = tk.Frame(self.sidebar, bg=theme.SIDEBAR)
         nav_box.grid(row=1, column=0, sticky="ew", padx=10)
         nav_meta = {k: (label, en) for k, label, en in NAV}
+        self._group_labels: list[tuple[tk.Widget, str]] = []
         row = 0
-        for group, keys in NAV_GROUPS:
-            tk.Label(nav_box, text=group, bg=theme.SIDEBAR, fg="#475569",
-                     font=theme.font(8, True)).grid(row=row, column=0,
-                                                    sticky="w", padx=14, pady=(12, 4))
+        for group_key, keys in NAV_GROUPS:
+            gl = tk.Label(nav_box, text=i18n.t(group_key), bg=theme.SIDEBAR,
+                          fg="#475569", font=theme.font(8, True))
+            gl.grid(row=row, column=0, sticky="w", padx=14, pady=(12, 4))
+            self._group_labels.append((gl, group_key))
             row += 1
             for key in keys:
                 cn, en = nav_meta[key]
+                cn = i18n.t(f"nav.{key}")
                 item = tk.Frame(nav_box, bg=theme.SIDEBAR, cursor="hand2")
                 item.grid(row=row, column=0, sticky="ew", pady=1)
                 marker = tk.Frame(item, bg=theme.SIDEBAR, width=3)
@@ -162,7 +167,8 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
                     widget.bind("<Button-1>", activate)
                     widget.bind("<Enter>", enter)
                     widget.bind("<Leave>", leave)
-                self.nav_buttons[key] = {"frame": item, "label": txt, "marker": marker}
+                self.nav_buttons[key] = {"frame": item, "label": txt,
+                                         "marker": marker, "en": en}
                 row += 1
 
         foot = tk.Frame(self.sidebar, bg=theme.SIDEBAR)
@@ -184,11 +190,14 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
                            fg=theme.MUTED, bd=0, relief="flat", cursor="hand2",
                            activebackground=theme.BORDER, command=self.toggle_sidebar)
         toggle.pack(side="left", padx=(0, 14))
-        self.crumb = tk.Label(top, text="桌面  /  总览", bg=theme.BG, fg=theme.MUTED,
-                              font=theme.font(10))
+        self.crumb = tk.Label(top, text=f"{i18n.t('top.crumb')}  /  {i18n.t('nav.dashboard')}",
+                              bg=theme.BG, fg=theme.MUTED, font=theme.font(10))
         self.crumb.pack(side="left")
-        self.top_chip = ttk.Label(top, text="离线可用", style="Ok.TLabel")
+        self.top_chip = ttk.Label(top, text=i18n.t("top.offline"), style="Ok.TLabel")
         self.top_chip.pack(side="right")
+        self.lang_btn = ttk.Button(top, text=i18n.t("lang.switch"),
+                                   style="Ghost.TButton", command=self.toggle_language)
+        self.lang_btn.pack(side="right", padx=(0, 8))
 
         self.content = tk.Frame(self.main, bg=theme.BG)
         self.content.grid(row=1, column=0, sticky="nsew", padx=12, pady=(10, 10))
@@ -197,6 +206,25 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
 
         # 窗口尺寸变化交给当前模块自行适配（阅读器三栏需要收起侧栏）
         self.bind("<Configure>", self._on_app_resize)
+        # 全局快捷键：Ctrl+1..9/0 切换页面；Esc 交给当前页面关闭浮层
+        for i, (key, *_rest) in enumerate(NAV):
+            if i >= 10:
+                break
+            num = "0" if i == 9 else str(i + 1)
+            self.bind_all(f"<Control-Key-{num}>",
+                          lambda _e, k=key: self.show(k))
+        self.bind_all("<Escape>", self._on_escape)
+
+    def _on_escape(self, _event=None):
+        """Esc 优先关闭当前页面的浮动层（设置 / 快捷键 / 词典 / 专注模式）。"""
+        sec = self.sections.get(self.current_key)
+        if sec is not None and hasattr(sec, "close_overlays"):
+            try:
+                if sec.close_overlays():
+                    return "break"
+            except Exception as exc:  # noqa: BLE001
+                logs.log_exception("关闭浮层失败", exc, "ui")
+        return None
 
     def toggle_sidebar(self) -> None:
         self._sidebar_visible = not self._sidebar_visible
@@ -205,6 +233,33 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
             self.sidebar.grid_configure(width=226)
         else:
             self.sidebar.grid_remove()
+
+    def toggle_language(self) -> None:
+        """中 / 英切换：导航与页头立即刷新，页面内按钮文案重启后生效。"""
+        code = i18n.next_lang()
+        i18n.set_lang(code)
+        self.save_pref("ui_lang", code)
+        self.retranslate_shell()
+        self.notify("Language switched to English (page widgets after restart)"
+                    if code == "en" else "已切换为中文（部分页面文案重启后生效）")
+
+    def retranslate_shell(self) -> None:
+        try:
+            for gl, key in getattr(self, "_group_labels", []):
+                gl.configure(text=i18n.t(key))
+            for key, item in self.nav_buttons.items():
+                item["label"].configure(
+                    text=f"  {i18n.t(f'nav.{key}')}\n  {item['en']}")
+            sec = self.sections.get(self.current_key)
+            if sec is not None:
+                self.crumb.configure(
+                    text=f"{i18n.t('top.crumb')}  /  {sec._tr_title(sec.title)}")
+            self.top_chip.configure(text=i18n.t("top.offline"))
+            self.lang_btn.configure(text=i18n.t("lang.switch"))
+            for section in self.sections.values():
+                section.retranslate()
+        except Exception as exc:  # noqa: BLE001 - 切换语言不打断界面
+            logs.log_exception("切换语言失败", exc, "ui")
 
     def _on_app_resize(self, _event=None) -> None:
         if _event is not None and _event.widget is not self:
@@ -226,7 +281,7 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         sec = self.sections[key]
         sec.frame.grid()
         sec.on_show()
-        self.crumb.configure(text=f"桌面  /  {sec.title}")
+        self.crumb.configure(text=f"{i18n.t('top.crumb')}  /  {sec._tr_title(sec.title)}")
         for k, item in self.nav_buttons.items():
             active = k == key
             bg = theme.SIDEBAR_ACTIVE if active else theme.SIDEBAR

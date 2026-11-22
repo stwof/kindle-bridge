@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tkinter as tk
 
+from desktop import i18n
 from desktop import theme
 
 SECTION_HINTS = {
@@ -41,17 +42,38 @@ class Section:
         left.pack(side="left", fill="y")
         tk.Label(left, text=subtitle.upper(), bg=theme.BG, fg=theme.PRIMARY,
                  font=theme.font(8, True)).pack(anchor="w")
-        self.header_title = tk.Label(left, text=title, bg=theme.BG, fg=theme.TEXT,
-                                     font=theme.font(21, True))
+        self.header_title = tk.Label(left, text=self._tr_title(title), bg=theme.BG,
+                                     fg=theme.TEXT, font=theme.font(21, True))
         self.header_title.pack(anchor="w", pady=(4, 0))
-        hint = SECTION_HINTS.get(self.key, "")
+        self.header_hint_label = None
+        hint = self._tr_hint()
         if hint:
-            tk.Label(left, text=hint, bg=theme.BG, fg=theme.MUTED,
-                     font=theme.font(9)).pack(anchor="w", pady=(5, 0))
+            self.header_hint_label = tk.Label(left, text=hint, bg=theme.BG,
+                                              fg=theme.MUTED, font=theme.font(9))
+            self.header_hint_label.pack(anchor="w", pady=(5, 0))
         self.actions = tk.Frame(box, bg=theme.BG)
         self.actions.pack(side="right", pady=(18, 0))
         self.header_divider = theme.divider(self.frame)
         self.header_divider.pack(fill="x", padx=28, pady=(16, 0))
+
+    def _tr_title(self, fallback: str) -> str:
+        key = f"page.{self.key}.title"
+        text = i18n.t(key)
+        return fallback if text == key else text
+
+    def _tr_hint(self) -> str:
+        key = f"page.{self.key}.hint"
+        text = i18n.t(key)
+        return SECTION_HINTS.get(self.key, "") if text == key else text
+
+    def retranslate(self) -> None:
+        """语言切换后刷新页头（页面内按钮文案重启后生效）。"""
+        try:
+            self.header_title.configure(text=self._tr_title(self.title))
+            if self.header_hint_label is not None:
+                self.header_hint_label.configure(text=self._tr_hint())
+        except Exception:  # noqa: BLE001 - 语言切换不应打断界面
+            pass
 
     def build(self) -> None:
         raise NotImplementedError
@@ -64,3 +86,7 @@ class Section:
 
     def on_hide(self) -> None:
         pass
+
+    def close_overlays(self) -> bool:
+        """Esc 时由当前页面关闭浮动层；返回 True 表示已处理。"""
+        return False

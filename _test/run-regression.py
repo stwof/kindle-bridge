@@ -107,8 +107,11 @@ def run(label: str, cmd: list, cwd: str = ROOT, timeout: int = 600):
         has_fail = any(k in out for k in ("[FAIL]", "FAIL", "✗"))
         passed, failed = (1, 0) if (code == 0 and not has_fail) else (0, 1)
 
-    # 公版书库要联网，SSL 被代理拦掉时算「环境受限」而不是「代码坏了」
-    env_blocked = "CERTIFICATE_VERIFY_FAILED" in out
+    # 公版书库要联网：SSL 证书、连接超时、源站 403/无响应都算「环境受限」，
+    # 不能当成代码缺陷（否则每次网络抖动都会把回归判红）。
+    env_blocked = any(k in out for k in (
+        "CERTIFICATE_VERIFY_FAILED", "timed out", "handshake",
+        "HTTP 403", "没答上来", "连不上源站"))
     return dict(label=label, passed=passed, failed=failed, code=code, counted=counted,
                 secs=dt, env_blocked=env_blocked, out=out)
 

@@ -21,12 +21,13 @@ except ImportError:
     ttkb = None
     ToastNotification = None
 
+from desktop import i18n
 from desktop import services as svc
 from desktop import theme
 from desktop.epubdoc import Chapter
 from desktop.ui.base import Section
 from desktop.ui.components import (clear_tree, fit_columns, log, make_text,
-                                   make_tree, set_tree)
+                                   make_tree, set_tree, toggle_empty)
 from desktop.ui.media import play_wav
 from desktop.ui.utils import _fmt_size
 
@@ -35,7 +36,7 @@ class DeliverSection(Section):
     key, title, subtitle = "deliver", "投递到设备", "DELIVERY PIPELINE"
 
     def build(self) -> None:
-        ttk.Button(self.actions, text="刷新", style="Ghost.TButton",
+        ttk.Button(self.actions, text=i18n.t("btn.refresh"), style="Ghost.TButton",
                    command=self.refresh).pack(side="right")
         body = tk.Frame(self.frame, bg=theme.BG)
         body.pack(fill="both", expand=True, padx=26, pady=(0, 22))
@@ -46,19 +47,23 @@ class DeliverSection(Section):
         left = theme.card(body)
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
         left.grid_rowconfigure(1, weight=1)
+        self.empty_hint = theme.empty(
+            left, i18n.t("empty.deliver.title"), i18n.t("empty.deliver.hint"),
+            i18n.t("empty.deliver.action"), self.import_files, glyph="⇩")
+        self.empty_hint.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.8)
         bar = tk.Frame(left, bg=theme.CARD)
         bar.grid(row=0, column=0, sticky="ew", padx=14, pady=12)
         tk.Label(bar, text="收书目录", bg=theme.CARD, fg=theme.TEXT,
                  font=theme.font(12, True)).pack(side="left")
-        ttk.Button(bar, text="导入文件", style="Primary.TButton",
+        ttk.Button(bar, text=i18n.t("btn.import"), style="Primary.TButton",
                    command=self.import_files).pack(side="right", padx=3)
-        ttk.Button(bar, text="移除", style="Danger.TButton",
+        ttk.Button(bar, text=i18n.t("btn.remove"), style="Danger.TButton",
                    command=self.remove_selected).pack(side="right", padx=3)
         box, self.tree = make_tree(left, ["文件", "大小", "修改时间"], [320, 100, 150], height=15)
         box.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 10))
         sub = tk.Frame(left, bg=theme.CARD)
         sub.grid(row=2, column=0, sticky="ew", padx=14, pady=(0, 12))
-        ttk.Button(sub, text="体检选中文件", command=self.inspect).pack(side="left")
+        ttk.Button(sub, text=i18n.t("btn.inspect"), command=self.inspect).pack(side="left")
 
         right = tk.Frame(body, bg=theme.BG)
         right.grid(row=0, column=1, sticky="nsew")
@@ -98,6 +103,7 @@ class DeliverSection(Section):
     def _render(self, items: list[dict]) -> None:
         self.items = items
         set_tree(self.tree, [(i["name"], _fmt_size(i["size"]), i["modified"]) for i in items])
+        toggle_empty(self.empty_hint, bool(items))
 
     def _render_state(self, st: dict) -> None:
         self.state = st
