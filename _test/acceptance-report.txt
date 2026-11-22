@@ -1052,11 +1052,11 @@ REPORT_JSON_BEGIN
  ],
  "issues": [],
  "chain": {
-  "total": 43,
+  "total": 44,
   "shelf_view": {
    "view": "cover",
-   "cover_cards": 43,
-   "books": 43
+   "cover_cards": 44,
+   "books": 44
   },
   "filter": {
    "query": "唐诗三百首",
@@ -1106,6 +1106,11 @@ REPORT_JSON_BEGIN
    "mini_map_spans": 2,
    "chapters": 2,
    "stats_session": true
+  },
+  "tasks": {
+   "panel": true,
+   "badge": "任务 · 1",
+   "demo_progress": 0.45
   }
  },
  "screen": {
@@ -1143,7 +1148,8 @@ REPORT_JSON_BEGIN
   "05-settings.png",
   "06-narrow.png",
   "07-immersive.png",
-  "09-english.png"
+  "09-english.png",
+  "10-tasks.png"
  ]
 }
 REPORT_JSON_END

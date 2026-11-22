@@ -91,19 +91,38 @@ class ConvertSection(Section):
         if not self.paths:
             self.app.notify("请先添加文件", True)
             return
-        self.app.notify("正在转换…")
-        self.run_all()
+        # 整批转换作为一个任务提交：进度、取消、历史都交给任务中心，
+        # 不再靠「按钮点一次跑一个文件」的链式回调（中途关页会断链）。
+        files = list(self.paths)
+        self.paths.clear()
+        self.listbox.delete(0, "end")
+        direction, inbox = self.direction.get(), self.inbox.get()
+        self._batch_task = self.app.submit_task(
+            "convert", f"转换 {len(files)} 个文件",
+            lambda task: self._run_batch(task, files, direction, inbox),
+            done=self._batch_done,
+            error=lambda ex: self.app.notify(f"转换失败：{ex}", True))
+        self.app.notify(f"已加入任务中心 · {len(files)} 个文件")
 
-    def run_all(self) -> None:
-        if not self.paths:
-            return
-        src = self.paths.pop(0)
-        self.listbox.delete(0)
-        self.app.run_async(
-            lambda: svc.convert_file(src, self.direction.get(), self.inbox.get()),
-            lambda r: (log(self.log, f"{os.path.basename(src)} → {os.path.basename(r['out'])}"),
-                       self.app.notify("转换完成"),
-                       self.run_all()))
+    def run_all(self) -> None:  # 兼容旧入口：等同于整批转换
+        self.convert()
+
+    def _run_batch(self, task, files: list[str], direction: str, inbox: bool) -> list:
+        """worker 线程：逐本转换，每本开始前汇报进度并检查取消。"""
+        outs = []
+        total = max(1, len(files))
+        for i, src in enumerate(files):
+            if task.cancelled:
+                break
+            task.update(i / total, f"正在转换 {os.path.basename(src)}")
+            outs.append((src, svc.convert_file(src, direction, inbox)))
+        return outs
+
+    def _batch_done(self, outs: list) -> None:
+        for src, res in outs or []:
+            out = (res or {}).get("out") or ""
+            log(self.log, f"{os.path.basename(src)} → {os.path.basename(out)}")
+        self.app.notify(f"转换完成 {len(outs or [])} 个文件")
 
 
 # ---------------------------------------------------------------------------

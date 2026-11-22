@@ -97,6 +97,8 @@ def main():
     app = None
     try:
         app = DesktopApp()
+        # 任务历史也别写进真实数据目录，测试之间互不干扰
+        app.tasks.path = os.path.join(td, "tasks.json")
         app.update()
         app.report_callback_exception = lambda exc, val, tb: errors.append(str(val))
         reader = app.sections["reader"]
@@ -407,6 +409,34 @@ def main():
         with open(prefs_path, encoding="utf-8") as f:
             prefs = json.load(f)
         chk(prefs.get("ui_lang") == "zh", "语言偏好写入偏好文件")
+
+        # 10) 任务中心：后台任务可见、可取消、面板可开合
+        import threading
+        gate = threading.Event()
+        task = app.submit_task("test", "任务中心测试", lambda t: gate.wait(3))
+        for _ in range(80):
+            if task.status == "running":
+                break
+            app.update()
+            time.sleep(0.02)
+        chk(task.active, "长任务进入运行态")
+        expect = app.tasks.counts().get("running", 0)
+        app._task_seq = -1          # 强制刷新一次徽标，不用等 700ms 轮询
+        app._poll_tasks()
+        app.update()
+        badge = str(app.task_btn.cget("text"))
+        chk(expect >= 1 and str(expect) in badge,
+            f"顶栏徽标显示运行中数量（{badge} / 实际 {expect}）")
+        app.open_task_center()
+        app.update()
+        panel = app._task_panel
+        chk(panel is not None and bool(panel.winfo_exists()), "任务中心面板可打开")
+        chk(app.tasks.cancel(task.id), "可在任务中心取消任务")
+        chk(task.status == "cancelled", "取消后状态立即变为已取消")
+        gate.set()
+        panel.close()
+        app.update()
+        chk(app._task_panel is None, "面板关闭后引用清空")
 
         chk(not errors, f"Tk 回调无异常（{errors}）")
     finally:

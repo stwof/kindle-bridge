@@ -2,9 +2,7 @@
 """主窗口壳：侧栏导航、路由、通知与异步任务。"""
 from __future__ import annotations
 
-import queue
 import sys
-import threading
 import time
 import traceback
 import tkinter as tk
@@ -21,8 +19,10 @@ from desktop import i18n
 from desktop import logs
 from desktop import services as svc
 from desktop import theme
+from desktop.tasks import TaskCenter
 from desktop.ui import _load_prefs, _save_prefs
 from desktop.ui.pages import SECTION_CLASSES
+from desktop.ui.taskpanel import TaskPanel
 
 NAV = [
     ("dashboard", "总览", "OVERVIEW"),
@@ -72,6 +72,10 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self._toast_job = ""
         self._toast = None
         self._sidebar_visible = True
+        # 后台任务中心：所有 run_async / 长任务都从这里走，可看进度与取消
+        self.tasks = TaskCenter()
+        self._task_seq = -1
+        self._task_panel = None
 
         self._build_shell()
         for key, *_ in NAV:
@@ -84,6 +88,11 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         svc.ensure_dirs()
         # 后台预热离线词库（CC-CEDICT 首次解析约需 1 秒），避免第一次划词卡顿
         self.after(500, lambda: self.run_async(svc.dict_warmup))
+        # 任务中心状态轮询：主线程读 seq，worker 只改数字，天然不碰 Tk
+        self.after(400, self._poll_tasks)
+        # 配置了更新源才静默检查一次，避免启动时打扰
+        if str(self.prefs.get("update_manifest_url") or "").strip():
+            self.after(4000, lambda: self.check_updates(silent=True))
 
         self.protocol("WM_DELETE_WINDOW", self.destroy)
         if selftest:
@@ -195,6 +204,9 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self.crumb.pack(side="left")
         self.top_chip = ttk.Label(top, text=i18n.t("top.offline"), style="Ok.TLabel")
         self.top_chip.pack(side="right")
+        self.task_btn = ttk.Button(top, text=i18n.t("task.btn"),
+                                   style="Ghost.TButton", command=self.open_task_center)
+        self.task_btn.pack(side="right", padx=(0, 8))
         self.lang_btn = ttk.Button(top, text=i18n.t("lang.switch"),
                                    style="Ghost.TButton", command=self.toggle_language)
         self.lang_btn.pack(side="right", padx=(0, 8))
@@ -216,7 +228,11 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self.bind_all("<Escape>", self._on_escape)
 
     def _on_escape(self, _event=None):
-        """Esc 优先关闭当前页面的浮动层（设置 / 快捷键 / 词典 / 专注模式）。"""
+        """Esc 优先关闭浮层：任务中心 → 当前页面的设置 / 快捷键 / 词典 / 专注。"""
+        panel = getattr(self, "_task_panel", None)
+        if panel is not None and panel.winfo_exists():
+            panel.close()
+            return "break"
         sec = self.sections.get(self.current_key)
         if sec is not None and hasattr(sec, "close_overlays"):
             try:
@@ -256,6 +272,10 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
                     text=f"{i18n.t('top.crumb')}  /  {sec._tr_title(sec.title)}")
             self.top_chip.configure(text=i18n.t("top.offline"))
             self.lang_btn.configure(text=i18n.t("lang.switch"))
+            # 任务徽标文案随语言刷新，运行中的数量保持不变
+            running = self.tasks.counts().get("running", 0)
+            self.task_btn.configure(
+                text=i18n.t("task.btn") + (f" · {running}" if running else ""))
             for section in self.sections.values():
                 section.retranslate()
         except Exception as exc:  # noqa: BLE001 - 切换语言不打断界面
@@ -318,35 +338,91 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self._toast_job = self.after(2800, lambda: self._fallback_toast.place_forget())
 
     def run_async(self, fn, done=None, error=None) -> None:
-        q: queue.Queue = queue.Queue()
+        """短任务走这里：进任务中心队列（不写历史），完成后回调主线程。
 
-        def worker():
-            try:
-                q.put(("ok", fn()))
-            except Exception as ex:  # noqa: BLE001
-                # 即使调用方没传 error 回调，异常也要留痕，便于用户回传日志
-                logs.log_exception(
-                    f"异步任务失败：{getattr(fn, '__name__', fn)}", ex, "task")
-                q.put(("err", ex))
-
-        threading.Thread(target=worker, daemon=True).start()
+        与旧实现的区别：线程由固定大小的守护池管理，不再每次 ``Thread``；
+        任务中心能看到排队/运行数，异常仍然强制落盘。
+        """
+        title = getattr(fn, "__name__", "") or "后台操作"
+        task = self.tasks.submit("ui", title, fn, history=False)
 
         def poll():
-            try:
-                kind, value = q.get_nowait()
-            except queue.Empty:
+            if task.active:
                 self.after(60, poll)
                 return
-            if kind == "ok":
+            if task.status == "done":
                 if done:
-                    done(value)
+                    done(task.result)
+                return
+            err = task.error or task.status
+            if error:
+                error(err)
             else:
-                if error:
-                    error(value)
-                else:
-                    self.notify(f"操作失败：{value}", True)
+                self.notify(f"操作失败：{err}", True)
 
         self.after(60, poll)
+
+    # ------------------------------------------------------------------ 任务中心
+    def submit_task(self, kind: str, title: str, fn, *, done=None, error=None,
+                    cancel=None, dedupe: str = ""):
+        """长任务入口：进队列、写历史、可取消。``fn`` 可接受 task 参数报进度。"""
+        return self.tasks.submit(kind, title, fn, on_done=done, on_error=error,
+                                 cancel=cancel, history=True, dedupe=dedupe)
+
+    def _poll_tasks(self) -> None:
+        """统一驱动任务中心徽标与浮层刷新（主线程 700ms 一次）。"""
+        try:
+            center = self.tasks
+            if center.seq != self._task_seq:
+                self._task_seq = center.seq
+                counts = center.counts()
+                running = counts["running"]
+                text = i18n.t("task.btn")
+                if running:
+                    text = f"{text} · {running}"
+                self.task_btn.configure(text=text)
+                panel = self._task_panel
+                if panel is not None and panel.winfo_exists():
+                    panel.refresh()
+        except Exception as ex:  # noqa: BLE001 - 轮询不能打断界面
+            logs.log_exception("任务中心轮询失败", ex, "ui")
+        try:
+            self.after(700, self._poll_tasks)
+        except tk.TclError:
+            pass  # 窗口已销毁
+
+    def open_task_center(self) -> None:
+        panel = self._task_panel
+        if panel is not None and panel.winfo_exists():
+            panel.lift()
+            panel.refresh()
+            return
+        self._task_panel = TaskPanel(self)
+
+    # ------------------------------------------------------------------ 更新
+    def check_updates(self, silent: bool = True) -> None:
+        """查更新：只在 prefs 配了 update_manifest_url 时才联网（默认不连）。"""
+        from desktop import updater
+
+        source = str(self.prefs.get("update_manifest_url") or "").strip()
+        if not source:
+            if not silent:
+                self.notify("未配置更新源：在 desktop-prefs.json 设置 update_manifest_url", True)
+            return
+
+        def show(res: dict) -> None:
+            if not res.get("ok"):
+                if not silent:
+                    self.notify(f"检查更新失败：{res.get('reason') or '未知错误'}", True)
+                return
+            if res.get("available"):
+                ver = (res.get("manifest") or {}).get("version", "")
+                self.notify(f"发现新版本 {ver}（当前 {res.get('current')}）")
+            elif not silent:
+                self.notify(f"已是最新版本 {res.get('current')}")
+
+        self.run_async(lambda: updater.check(source), show,
+                       lambda e: self.notify(f"检查更新失败：{e}", True) if not silent else None)
 
     def save_pref(self, key: str, value) -> None:
         self.prefs[key] = value

@@ -136,7 +136,7 @@ class ReaderSection(Section):
         self.shelf_q.pack(side="left", fill="x", expand=True, padx=(0, 4))
         self.shelf_q.bind("<KeyRelease>", lambda e: self._filter_shelf())
         ttk.Button(sf, text="刷新", style="Ghost.TButton",
-                   command=self.load_shelf).pack(side="right")
+                   command=self.refresh_shelf).pack(side="right")
 
         # 视图切换 + 排序：封面为默认视图，列表作为次要视图
         vf = tk.Frame(left, bg=theme.CARD)
@@ -731,6 +731,14 @@ class ReaderSection(Section):
 
     def load_shelf(self) -> None:
         self.app.run_async(svc.shelf, self._render_shelf)
+
+    def refresh_shelf(self) -> None:
+        """用户点「刷新」时绕过快照缓存，强制重扫一次。"""
+        try:
+            svc.invalidate_shelf()
+        except Exception:  # noqa: BLE001 - 缓存失效失败也不该挡住刷新
+            pass
+        self.load_shelf()
 
     # ---------------- 书架：视图 / 排序 / 封面 ----------------
     def _set_shelf_view(self, mode: str) -> None:

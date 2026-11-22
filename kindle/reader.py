@@ -51,6 +51,85 @@ _KEY_RE = re.compile(r"^[0-9a-f]{16}$")
 _lock = threading.Lock()
 _INDEX: dict[str, str] = {}               # key -> 绝对路径（见 resolve_path）
 
+# 元信息缓存：书架扫描里最贵的一步是逐本解 OPF（39 本约 1.5 秒）。
+# 用「路径 + mtime + size」做键，文件没动就直接复用，重启后依然有效。
+META_CACHE_PATH = os.path.join(SHELF_DIR, "meta-cache.json")
+_META_CACHE: dict[str, dict] = {}
+_META_LOCK = threading.Lock()
+_META_LOADED = False
+_META_DIRTY = False
+META_STATS = {"hit": 0, "miss": 0}
+
+
+def _meta_key(path: str) -> str:
+    return os.path.normcase(os.path.abspath(path))
+
+
+def _meta_ensure_loaded() -> None:
+    """只在第一次用时读盘，失败就退回空表（缓存坏了不能影响读书）。"""
+    global _META_LOADED
+    if _META_LOADED:
+        return
+    _META_LOADED = True
+    data = _read_json(META_CACHE_PATH)
+    rows = data.get("books") if isinstance(data, dict) else None
+    if isinstance(rows, dict):
+        _META_CACHE.update({k: v for k, v in rows.items() if isinstance(v, dict)})
+
+
+def _meta_lookup(path: str, st) -> dict | None:
+    with _META_LOCK:
+        _meta_ensure_loaded()
+        row = _META_CACHE.get(_meta_key(path))
+    if not row:
+        return None
+    try:
+        if abs(float(row.get("mtime") or 0) - st.st_mtime) > 1e-6:
+            return None
+        if int(row.get("size") if row.get("size") is not None else -1) != st.st_size:
+            return None
+    except (TypeError, ValueError):
+        return None
+    return {"title": str(row.get("title") or ""),
+            "author": str(row.get("author") or ""),
+            "drm": bool(row.get("drm"))}
+
+
+def _meta_store(path: str, st, info: dict) -> None:
+    global _META_DIRTY
+    with _META_LOCK:
+        _meta_ensure_loaded()
+        _META_CACHE[_meta_key(path)] = {
+            "mtime": st.st_mtime, "size": st.st_size,
+            "title": info.get("title") or "", "author": info.get("author") or "",
+            "drm": bool(info.get("drm")), "at": time.time(),
+        }
+        _META_DIRTY = True
+
+
+def save_meta_cache(keep: set[str] | None = None) -> bool:
+    """落盘元信息缓存；``keep`` 给出当前仍存在的路径，顺手剪掉失效条目。"""
+    global _META_DIRTY
+    with _META_LOCK:
+        if not _META_DIRTY and keep is not None:
+            return False
+        if keep is not None:
+            alive = {_meta_key(p) for p in keep}
+            for key in [k for k in _META_CACHE if k not in alive]:
+                _META_CACHE.pop(key, None)
+        rows = dict(_META_CACHE)
+        _META_DIRTY = False
+    ok = _write_json(META_CACHE_PATH, {"version": 1, "books": rows})
+    if not ok:
+        with _META_LOCK:
+            _META_DIRTY = True
+    return ok
+
+
+def meta_cache_stats() -> dict:
+    with _META_LOCK:
+        return {"size": len(_META_CACHE), **META_STATS}
+
 
 # ---------------------------------------------------------------------------
 # 小工具
@@ -142,8 +221,23 @@ def _txt_meta(path: str) -> tuple[str, str]:
 
 
 def meta(path: str) -> dict:
-    """书名 / 作者 / 是否 DRM。任何异常都退化成「文件名当书名」，不抛。"""
+    """书名 / 作者 / 是否 DRM。任何异常都退化成「文件名当书名」，不抛。
+
+    带元信息缓存：同一路径且 mtime/size 未变时直接命中，不再解 OPF。
+    """
     ext = os.path.splitext(path)[1].lower()
+    try:
+        st = os.stat(path)
+    except OSError:
+        st = None
+    if st is not None:
+        cached = _meta_lookup(path, st)
+        if cached is not None:
+            META_STATS["hit"] += 1
+            if not cached["title"]:
+                cached["title"] = os.path.splitext(os.path.basename(path))[0]
+            return cached
+        META_STATS["miss"] += 1
     out = {"title": "", "author": "", "drm": False}
     try:
         if ext == EPUB_EXT:
@@ -163,6 +257,8 @@ def meta(path: str) -> dict:
         pass
     if not out["title"]:
         out["title"] = os.path.splitext(os.path.basename(path))[0]
+    if st is not None:
+        _meta_store(path, st, out)
     return out
 
 
@@ -354,6 +450,9 @@ def scan_shelf() -> list[dict]:
             "needs_convert": kind != "epub",
             "last": prog.get(k) or {},
         })
+
+    # 元信息缓存落盘（只在本轮有新条目时才写），顺带剪掉已删除的书
+    save_meta_cache(set(paths.values()))
 
     # 最近读过的排最前，其次按修改时间
     out.sort(key=lambda b: (b["last"].get("at") or 0, b.get("mtime") or 0), reverse=True)

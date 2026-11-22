@@ -64,6 +64,14 @@ CATALOG: dict[str, dict[str, str]] = {
         "reader.shelf": "书架", "reader.prev": "上一页", "reader.next": "下一页",
         "reader.bookmark": "加书签", "reader.speak": "朗读", "reader.dict": "查词",
         "reader.settings": "Aa 设置", "reader.immersive": "专注模式",
+        # 任务中心
+        "task.btn": "任务", "task.center": "任务中心",
+        "task.running": "运行中", "task.history": "历史",
+        "task.clear": "清空历史", "task.close": "关闭", "task.cancel": "取消",
+        "task.queued": "排队中", "task.done": "已完成", "task.failed": "失败",
+        "task.cancelled": "已取消", "task.interrupted": "已中断",
+        "task.no_active": "当前没有运行中的任务",
+        "task.cancel_ok": "已请求取消", "task.cancel_noop": "任务已结束，无法取消",
     },
     "en": {
         "nav.dashboard": "Overview", "nav.reader": "Reader", "nav.library": "Library",
@@ -113,6 +121,14 @@ CATALOG: dict[str, dict[str, str]] = {
         "reader.shelf": "Shelf", "reader.prev": "Prev", "reader.next": "Next",
         "reader.bookmark": "Bookmark", "reader.speak": "Read aloud", "reader.dict": "Lookup",
         "reader.settings": "Aa Settings", "reader.immersive": "Focus mode",
+        "task.btn": "Tasks", "task.center": "Task Center",
+        "task.running": "Running", "task.history": "History",
+        "task.clear": "Clear history", "task.close": "Close", "task.cancel": "Cancel",
+        "task.queued": "Queued", "task.done": "Done", "task.failed": "Failed",
+        "task.cancelled": "Cancelled", "task.interrupted": "Interrupted",
+        "task.no_active": "No running tasks",
+        "task.cancel_ok": "Cancellation requested",
+        "task.cancel_noop": "Task already finished",
     },
 }
 

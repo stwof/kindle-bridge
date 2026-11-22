@@ -176,6 +176,52 @@ class FreeBooksSection(Section):
         self.job_rows = st.get("jobs") or []
         set_tree(self.jobs, [(j.get("title") or j.get("name") or "", j.get("status", ""),
                               str(j.get("progress") or j.get("percent") or "")) for j in self.job_rows])
+        self._sync_tasks(self.job_rows)
+
+    # 任务中心：把下载队列镜像成可观察的任务（进度 / 取消）
+    _JOB_DONE = {"完成": "done", "失败": "failed", "已取消": "cancelled"}
+
+    def _sync_tasks(self, jobs: list[dict]) -> None:
+        center = getattr(self.app, "tasks", None)
+        if center is None:
+            return
+        seen = getattr(self, "_task_seen", None)
+        if seen is None:
+            seen = self._task_seen = set()
+        live: set[str] = set()
+        for job in jobs:
+            jid = str(job.get("id") or "")
+            if not jid:
+                continue
+            live.add(jid)
+            seen.add(jid)
+            key = f"free:{jid}"
+            status = str(job.get("status") or "")
+            name = job.get("title") or job.get("name") or "公版书"
+            pct = float(job.get("percent") or job.get("progress") or 0)
+            if pct > 1:
+                pct /= 100.0
+            task = center.find(key)
+            if status in self._JOB_DONE:
+                if task is not None:
+                    center.finish(task.id, self._JOB_DONE[status],
+                                  job.get("error") or status)
+                    if status == "完成":
+                        svc.invalidate_shelf()   # 新书落地，书架快照要重扫
+                continue
+            if task is None:
+                task = center.track(
+                    "download", f"下载《{name}》", dedupe=key, progress=pct,
+                    message=status, cancel=lambda j=jid: svc.free_cancel(j))
+            center.update(task.id, progress=pct,
+                          message=f"{status} · {job.get('got', 0)}/{job.get('total', 0)}"
+                          if job.get("total") else status)
+        # 队列里被清空的历史任务：确认它确实消失后才收尾，避免首轮误判
+        for jid in seen - live:
+            task = center.find(f"free:{jid}")
+            if task is not None:
+                center.finish(task.id, "done", "已从下载队列移除")
+            seen.discard(jid)
 
     def classics_search(self) -> None:
         self.app.run_async(lambda: svc.classics_search(self.cq.get().strip()), self._render_classics)

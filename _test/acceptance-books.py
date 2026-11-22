@@ -125,6 +125,8 @@ def main() -> int:
     }
 
     app = DesktopApp(section="reader")
+    app.tasks.path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "_acc-tasks.json")
     app.geometry("1280x820+2180+140")
     app.update()
     app.report_callback_exception = lambda exc, val, tb: errors.append(str(val))
@@ -520,6 +522,26 @@ def main() -> int:
             grab("09-english.png")
             app.toggle_language()
             pump(app, 10)
+            # 任务中心：登记一个进行中的任务并截图，验证面板与徽标
+            demo = app.tasks.track("download", "下载《示例公版书》", dedupe="demo",
+                                   progress=0.45, message="下载中 · 45%")
+            app._task_seq = -1
+            app._poll_tasks()
+            pump(app, 8)
+            app.open_task_center()
+            pump(app, 14)
+            panel_ok = (app._task_panel is not None
+                        and bool(app._task_panel.winfo_exists()))
+            if not panel_ok:
+                report["issues"].append({"kind": "任务中心面板未打开"})
+            grab("10-tasks.png")
+            chain["tasks"] = {"panel": panel_ok,
+                              "badge": str(app.task_btn.cget("text")),
+                              "demo_progress": demo.progress}
+            app.tasks.finish(demo.id, "done", "完成")
+            if app._task_panel is not None:
+                app._task_panel.close()
+            pump(app, 8)
             app.geometry("960x620")
             pump(app, 15)
             grab("06-narrow.png")
@@ -528,6 +550,11 @@ def main() -> int:
             report["shot_error"] = str(e)
 
     app.destroy()
+    try:  # 任务历史是测试产物，别留在仓库里
+        os.remove(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "_acc-tasks.json"))
+    except OSError:
+        pass
 
     # ---------- 输出 ----------
     print("=" * 78)

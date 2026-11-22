@@ -21,6 +21,7 @@ from kindle import (audiobook as audio_mod, calibre as cal_mod, classics as cls_
                     paths as paths_mod, reader as reader_mod, tts as tts_mod,
                     vocab as vocab_mod, zhconv_file as zcf_mod)
 
+from . import store as store_mod
 from .epubdoc import EpubDocument
 
 DATA_DIR = paths_mod.data_dir()
@@ -140,8 +141,13 @@ def status(force: bool = False) -> dict:
 # ---------------------------------------------------------------------------
 # 阅读器
 # ---------------------------------------------------------------------------
-def shelf() -> list[dict]:
-    return reader_mod.scan_shelf()
+def shelf(force: bool = False) -> list[dict]:
+    """书架列表走快照缓存；书库变更时由写操作显式失效。"""
+    return store_mod.shelf_store().get(force=force)
+
+
+def invalidate_shelf() -> None:
+    store_mod.shelf_store().invalidate()
 
 
 def book_meta(key: str) -> dict:
@@ -346,6 +352,8 @@ def import_files(paths: list[str]) -> list[str]:
             n += 1
         shutil.copy2(src, target)
         made.append(os.path.basename(target))
+    if made:
+        invalidate_shelf()          # 新书进来了，书架快照立刻失效
     return made
 
 
@@ -439,6 +447,8 @@ def remove_inbox(names: list[str]) -> int:
                 removed += 1
             except OSError:
                 pass
+    if removed:
+        invalidate_shelf()
     return removed
 
 
@@ -465,6 +475,8 @@ def convert_file(src: str, direction: str = "auto", also_inbox: bool = False) ->
         inbox_name = os.path.basename(target)
     meta = {k: v for k, v in res.items() if k != "out"}
     meta.update({"out": out, "inbox_name": inbox_name})
+    if inbox_name:
+        invalidate_shelf()
     return meta
 
 

@@ -133,9 +133,30 @@ class VoiceSection(Section):
             pct = float(p.get("percent") or 0)
             self.progress["value"] = min(100, pct)
             self.progress_text.configure(text=str(p.get("message") or p.get("status") or ""))
+            self._sync_audio_task(p)
         except Exception:
             pass
         self.app.after(1200, self._poll)
+
+    def _sync_audio_task(self, prog: dict) -> None:
+        """有声书导出是别的模块在跑，任务中心只做镜像 + 转发取消。"""
+        center = getattr(self.app, "tasks", None)
+        if center is None:
+            return
+        key = "audiobook"
+        task = center.find(key)
+        err = str(prog.get("error") or "")
+        if prog.get("active"):
+            msg = str(prog.get("phase") or "转换中")
+            book = str(prog.get("book") or "")
+            if book:
+                msg = f"{msg} · {os.path.basename(book)}"
+            if task is None:
+                task = center.track("audiobook", "整本有声书导出", dedupe=key,
+                                    message=msg, cancel=svc.audiobook_cancel)
+            center.update(task.id, message=msg)
+        elif task is not None:
+            center.finish(task.id, "failed" if err else "done", err or "导出结束")
 
     def _payload(self) -> tuple[str, str | None]:
         text = self.text.get("1.0", "end").strip()
