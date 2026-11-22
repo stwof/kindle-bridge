@@ -4,7 +4,6 @@ setlocal enabledelayedexpansion
 title Kindle Bridge
 
 cd /d "%~dp0"
-set "PORT=8765"
 set "HERE=%CD%"
 rem 某些环境 %CD% 末尾不带反斜杠，统一补上，否则后面的 .venv 检测与
 rem requirements.txt 路径会退化成 "kindle-bridge.venv"/"kindle-bridgerequirements.txt"
@@ -60,18 +59,17 @@ if errorlevel 1 (
   echo [2/3] dependencies ready
 )
 
-rem ---------- 3. start ----------
-echo [3/3] starting - browser opens http://127.0.0.1:%PORT%/
+rem ---------- 3. start native desktop UI ----------
+echo [3/3] starting Kindle Bridge desktop window
 echo.
-echo   Stop with Ctrl+C in this window.
-echo   Drop ebooks into the Inbox folder, results land in the Export folder.
+echo   No browser, no local server, no open port.
+echo   Drop ebooks into the inbox folder; results land in export/.
 echo.
-"%PYEXE%" app.py --port %PORT%
+"%PYEXE%" desktop_app.py
 if errorlevel 1 (
   echo.
-  echo   [NOTE] Service exited with an error. If the port is busy, an
-  echo          older instance is still running - just open
-  echo          http://127.0.0.1:%PORT%/ and use it.
+  echo   [NOTE] Desktop window exited with an error.
+  echo          Make sure this Python has Tkinter installed.
   echo.
+  pause
 )
-pause

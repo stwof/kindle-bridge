@@ -1,0 +1,1144 @@
+﻿==============================================================================
+多书籍界面验收报告（结构化）
+==============================================================================
+REPORT_JSON_BEGIN
+{
+ "samples": [
+  {
+   "label": "中文长篇·超长段落",
+   "path": "inbox/紅樓夢 - Xueqin Cao.epub",
+   "parse": {
+    "ok": true,
+    "kb": 1200,
+    "title": "紅樓夢",
+    "language": "zh",
+    "chapters": 12,
+    "blocks": 486,
+    "toc": 1,
+    "longest_block": 48476,
+    "tiny_blocks": 0.006,
+    "words": 876576
+   },
+   "modes": {
+    "scroll": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 84241,
+     "display_lines": 2714,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 0,
+     "right_page_chars": 0
+    },
+    "page": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 751,
+     "display_lines": 26,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 135,
+     "right_page_chars": 0
+    },
+    "dual": {
+     "text_width": 219,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 751,
+     "display_lines": 26,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 135,
+     "right_page_chars": 653
+    }
+   },
+   "themes": {
+    "light": {
+     "text_bg": "#FFFFFF",
+     "tree_even": "#FFFFFF",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "sepia": {
+     "text_bg": "#F7F1E3",
+     "tree_even": "#FBF6EA",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "dark": {
+     "text_bg": "#111827",
+     "tree_even": "#0B1220",
+     "shelf_panel": "ttk-frame(no bg option)",
+     "chrome": {
+      "header_fg": "#111827",
+      "header_bg": "#f4f6fa",
+      "chapter_bg": "#ffffff",
+      "tree_style": "Reader.Treeview",
+      "tree_field": "#0B1220",
+      "card_style": "Reader.Card.TFrame",
+      "nb_style": "Reader.TNotebook",
+      "notebook_light_leftovers": 0
+     }
+    }
+   },
+   "opened": {
+    "title": "紅樓夢",
+    "toc_items": 1,
+    "chapter_label": "第 1 章  ·  第 1/12 章",
+    "status": "跳转到：第 1 章"
+   },
+   "shelf": {
+    "columns": [
+     110,
+     68,
+     42
+    ],
+    "sum": 220,
+    "panel": 230,
+    "overflow": false
+   },
+   "toolbar": {
+    "书架": 44,
+    "上一页": 54,
+    "下一页": 54,
+    "第 1 章  ·  第 1/12 章": 96,
+    "加书签": 54,
+    "朗读": 44,
+    "查词": 44,
+    "Aa 设置": 58,
+    "＋": 39,
+    "−": 39
+   },
+   "narrow": {
+    "compact": true,
+    "left_mapped": false,
+    "right_mapped": false,
+    "text_width": 326
+   }
+  },
+  {
+   "label": "中文长篇·常规分段",
+   "path": "inbox/警世通言 - Menglong Feng.epub",
+   "parse": {
+    "ok": true,
+    "kb": 607,
+    "title": "警世通言",
+    "language": "zh",
+    "chapters": 7,
+    "blocks": 1900,
+    "toc": 1,
+    "longest_block": 1184,
+    "tiny_blocks": 0.002,
+    "words": 390007
+   },
+   "modes": {
+    "scroll": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 67790,
+     "display_lines": 774,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 32,
+     "right_page_chars": 0
+    },
+    "page": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 753,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 32,
+     "right_page_chars": 0
+    },
+    "dual": {
+     "text_width": 219,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 753,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 32,
+     "right_page_chars": 2304
+    }
+   },
+   "themes": {
+    "light": {
+     "text_bg": "#FFFFFF",
+     "tree_even": "#FFFFFF",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "sepia": {
+     "text_bg": "#F7F1E3",
+     "tree_even": "#FBF6EA",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "dark": {
+     "text_bg": "#111827",
+     "tree_even": "#0B1220",
+     "shelf_panel": "ttk-frame(no bg option)",
+     "chrome": {
+      "header_fg": "#111827",
+      "header_bg": "#f4f6fa",
+      "chapter_bg": "#ffffff",
+      "tree_style": "Reader.Treeview",
+      "tree_field": "#0B1220",
+      "card_style": "Reader.Card.TFrame",
+      "nb_style": "Reader.TNotebook",
+      "notebook_light_leftovers": 0
+     }
+    }
+   },
+   "opened": {
+    "title": "警世通言",
+    "toc_items": 1,
+    "chapter_label": "第 1 章  ·  第 1/7 章",
+    "status": "跳转到：第 1 章"
+   },
+   "shelf": {
+    "columns": [
+     110,
+     68,
+     42
+    ],
+    "sum": 220,
+    "panel": 230,
+    "overflow": false
+   },
+   "toolbar": {
+    "书架": 44,
+    "上一页": 54,
+    "下一页": 54,
+    "第 1 章  ·  第 1/7 章": 91,
+    "加书签": 54,
+    "朗读": 44,
+    "查词": 44,
+    "Aa 设置": 58,
+    "＋": 39,
+    "−": 39
+   },
+   "narrow": {
+    "compact": true,
+    "left_mapped": false,
+    "right_mapped": false,
+    "text_width": 326
+   }
+  },
+  {
+   "label": "古籍·20短章",
+   "path": "inbox/孔子及其弟子 - 论语.epub",
+   "parse": {
+    "ok": true,
+    "kb": 39,
+    "title": "论语",
+    "language": "zh",
+    "chapters": 20,
+    "blocks": 532,
+    "toc": 20,
+    "longest_block": 433,
+    "tiny_blocks": 0.038,
+    "words": 21542
+   },
+   "modes": {
+    "scroll": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 695,
+     "display_lines": 35,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 2,
+     "right_page_chars": 0
+    },
+    "page": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 497,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 2,
+     "right_page_chars": 0
+    },
+    "dual": {
+     "text_width": 219,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 497,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 2,
+     "right_page_chars": 196
+    }
+   },
+   "themes": {
+    "light": {
+     "text_bg": "#FFFFFF",
+     "tree_even": "#FFFFFF",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "sepia": {
+     "text_bg": "#F7F1E3",
+     "tree_even": "#FBF6EA",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "dark": {
+     "text_bg": "#111827",
+     "tree_even": "#0B1220",
+     "shelf_panel": "ttk-frame(no bg option)",
+     "chrome": {
+      "header_fg": "#111827",
+      "header_bg": "#f4f6fa",
+      "chapter_bg": "#ffffff",
+      "tree_style": "Reader.Treeview",
+      "tree_field": "#0B1220",
+      "card_style": "Reader.Card.TFrame",
+      "nb_style": "Reader.TNotebook",
+      "notebook_light_leftovers": 0
+     }
+    }
+   },
+   "opened": {
+    "title": "论语",
+    "toc_items": 20,
+    "chapter_label": "学而篇  ·  第 1/20 章",
+    "status": "跳转到：学而篇"
+   },
+   "shelf": {
+    "columns": [
+     110,
+     68,
+     42
+    ],
+    "sum": 220,
+    "panel": 230,
+    "overflow": false
+   },
+   "toolbar": {
+    "书架": 44,
+    "上一页": 54,
+    "下一页": 54,
+    "学而篇  ·  第 1/20 章": 95,
+    "加书签": 54,
+    "朗读": 44,
+    "查词": 44,
+    "Aa 设置": 58,
+    "＋": 39,
+    "−": 39
+   },
+   "narrow": {
+    "compact": true,
+    "left_mapped": false,
+    "right_mapped": false,
+    "text_width": 326
+   }
+  },
+  {
+   "label": "诗词·1175目录",
+   "path": "inbox/杜甫 - 杜甫诗集.epub",
+   "parse": {
+    "ok": true,
+    "kb": 778,
+    "title": "杜甫诗集",
+    "language": "zh",
+    "chapters": 47,
+    "blocks": 7369,
+    "toc": 1175,
+    "longest_block": 80,
+    "tiny_blocks": 0.158,
+    "words": 130932
+   },
+   "modes": {
+    "scroll": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 381,
+     "display_lines": 47,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 2,
+     "right_page_chars": 0
+    },
+    "page": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 239,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 2,
+     "right_page_chars": 0
+    },
+    "dual": {
+     "text_width": 218,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 239,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 2,
+     "right_page_chars": 140
+    }
+   },
+   "themes": {
+    "light": {
+     "text_bg": "#FFFFFF",
+     "tree_even": "#FFFFFF",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "sepia": {
+     "text_bg": "#F7F1E3",
+     "tree_even": "#FBF6EA",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "dark": {
+     "text_bg": "#111827",
+     "tree_even": "#0B1220",
+     "shelf_panel": "ttk-frame(no bg option)",
+     "chrome": {
+      "header_fg": "#111827",
+      "header_bg": "#f4f6fa",
+      "chapter_bg": "#ffffff",
+      "tree_style": "Reader.Treeview",
+      "tree_field": "#0B1220",
+      "card_style": "Reader.Card.TFrame",
+      "nb_style": "Reader.TNotebook",
+      "notebook_light_leftovers": 0
+     }
+    }
+   },
+   "opened": {
+    "title": "杜甫诗集",
+    "toc_items": 1175,
+    "chapter_label": "秋雨叹三首 二  ·  第 1/47 章",
+    "status": "跳转到：秋雨叹三首 二"
+   },
+   "shelf": {
+    "columns": [
+     110,
+     68,
+     42
+    ],
+    "sum": 220,
+    "panel": 230,
+    "overflow": false
+   },
+   "toolbar": {
+    "书架": 44,
+    "上一页": 54,
+    "下一页": 54,
+    "秋雨叹三首 二  ·  第 1/47 章": 128,
+    "加书签": 54,
+    "朗读": 44,
+    "查词": 44,
+    "Aa 设置": 58,
+    "＋": 39,
+    "−": 39
+   },
+   "narrow": {
+    "compact": true,
+    "left_mapped": false,
+    "right_mapped": false,
+    "text_width": 325
+   }
+  },
+  {
+   "label": "诗词·320目录",
+   "path": "inbox/蘅塘退士 - 唐诗三百首.epub",
+   "parse": {
+    "ok": true,
+    "kb": 202,
+    "title": "唐诗三百首",
+    "language": "zh",
+    "chapters": 13,
+    "blocks": 2158,
+    "toc": 320,
+    "longest_block": 53,
+    "tiny_blocks": 0.001,
+    "words": 33399
+   },
+   "modes": {
+    "scroll": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 25296,
+     "display_lines": 2763,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 107,
+     "right_page_chars": 0
+    },
+    "page": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 223,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 107,
+     "right_page_chars": 0
+    },
+    "dual": {
+     "text_width": 219,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 223,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 107,
+     "right_page_chars": 212
+    }
+   },
+   "themes": {
+    "light": {
+     "text_bg": "#FFFFFF",
+     "tree_even": "#FFFFFF",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "sepia": {
+     "text_bg": "#F7F1E3",
+     "tree_even": "#FBF6EA",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "dark": {
+     "text_bg": "#111827",
+     "tree_even": "#0B1220",
+     "shelf_panel": "ttk-frame(no bg option)",
+     "chrome": {
+      "header_fg": "#111827",
+      "header_bg": "#f4f6fa",
+      "chapter_bg": "#ffffff",
+      "tree_style": "Reader.Treeview",
+      "tree_field": "#0B1220",
+      "card_style": "Reader.Card.TFrame",
+      "nb_style": "Reader.TNotebook",
+      "notebook_light_leftovers": 0
+     }
+    }
+   },
+   "opened": {
+    "title": "唐诗三百首",
+    "toc_items": 320,
+    "chapter_label": "唐诗三百首 · 五言绝句 · 行宫  ·  第 1/13 章",
+    "status": "跳转到：唐诗三百首 · 五言绝句 · 行宫"
+   },
+   "shelf": {
+    "columns": [
+     110,
+     68,
+     42
+    ],
+    "sum": 220,
+    "panel": 230,
+    "overflow": false
+   },
+   "toolbar": {
+    "书架": 44,
+    "上一页": 54,
+    "下一页": 54,
+    "唐诗三百首 · 五言绝句 · 行宫  ·  第 1/13 章": 191,
+    "加书签": 54,
+    "朗读": 44,
+    "查词": 44,
+    "Aa 设置": 58,
+    "＋": 39,
+    "−": 39
+   },
+   "narrow": {
+    "compact": true,
+    "left_mapped": false,
+    "right_mapped": false,
+    "text_width": 325
+   }
+  },
+  {
+   "label": "英文小说·17章",
+   "path": "tools/cache/reader/books/1687e59fa5471942-The Adventures of Sherlock Holmes - Arth.epub",
+   "parse": {
+    "ok": true,
+    "kb": 376,
+    "title": "The Adventures of Sherlock Holmes",
+    "language": "en",
+    "chapters": 17,
+    "blocks": 2647,
+    "toc": 18,
+    "longest_block": 2541,
+    "tiny_blocks": 0.007,
+    "words": 471111
+   },
+   "modes": {
+    "scroll": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 1091,
+     "display_lines": 37,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 2,
+     "right_page_chars": 0
+    },
+    "page": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 891,
+     "display_lines": 26,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 2,
+     "right_page_chars": 0
+    },
+    "dual": {
+     "text_width": 219,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 891,
+     "display_lines": 26,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 2,
+     "right_page_chars": 198
+    }
+   },
+   "themes": {
+    "light": {
+     "text_bg": "#FFFFFF",
+     "tree_even": "#FFFFFF",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "sepia": {
+     "text_bg": "#F7F1E3",
+     "tree_even": "#FBF6EA",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "dark": {
+     "text_bg": "#111827",
+     "tree_even": "#0B1220",
+     "shelf_panel": "ttk-frame(no bg option)",
+     "chrome": {
+      "header_fg": "#111827",
+      "header_bg": "#f4f6fa",
+      "chapter_bg": "#ffffff",
+      "tree_style": "Reader.Treeview",
+      "tree_field": "#0B1220",
+      "card_style": "Reader.Card.TFrame",
+      "nb_style": "Reader.TNotebook",
+      "notebook_light_leftovers": 0
+     }
+    }
+   },
+   "opened": {
+    "title": "The Adventures of Sherlock Holmes",
+    "toc_items": 18,
+    "chapter_label": "第 1 章  ·  第 1/17 章",
+    "status": "跳转到：第 1 章"
+   },
+   "shelf": {
+    "columns": [
+     110,
+     68,
+     42
+    ],
+    "sum": 220,
+    "panel": 230,
+    "overflow": false
+   },
+   "toolbar": {
+    "书架": 44,
+    "上一页": 54,
+    "下一页": 54,
+    "第 1 章  ·  第 1/17 章": 96,
+    "加书签": 54,
+    "朗读": 44,
+    "查词": 44,
+    "Aa 设置": 58,
+    "＋": 39,
+    "−": 39
+   },
+   "narrow": {
+    "compact": true,
+    "left_mapped": false,
+    "right_mapped": false,
+    "text_width": 326
+   }
+  },
+  {
+   "label": "英文诗集·379章",
+   "path": "tools/cache/reader/books/29e57fb741483644-Poetry - George MacDonald.epub",
+   "parse": {
+    "ok": true,
+    "kb": 1008,
+    "title": "Poetry",
+    "language": "en",
+    "chapters": 379,
+    "blocks": 4754,
+    "toc": 434,
+    "longest_block": 7691,
+    "tiny_blocks": 0.136,
+    "words": 691743
+   },
+   "modes": {
+    "scroll": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 34,
+     "display_lines": 7,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 1,
+     "right_page_chars": 0
+    },
+    "page": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 34,
+     "display_lines": 7,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 1,
+     "right_page_chars": 0
+    },
+    "dual": {
+     "text_width": 219,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 34,
+     "display_lines": 7,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 1,
+     "right_page_chars": 661
+    }
+   },
+   "themes": {
+    "light": {
+     "text_bg": "#FFFFFF",
+     "tree_even": "#FFFFFF",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "sepia": {
+     "text_bg": "#F7F1E3",
+     "tree_even": "#FBF6EA",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "dark": {
+     "text_bg": "#111827",
+     "tree_even": "#0B1220",
+     "shelf_panel": "ttk-frame(no bg option)",
+     "chrome": {
+      "header_fg": "#111827",
+      "header_bg": "#f4f6fa",
+      "chapter_bg": "#ffffff",
+      "tree_style": "Reader.Treeview",
+      "tree_field": "#0B1220",
+      "card_style": "Reader.Card.TFrame",
+      "nb_style": "Reader.TNotebook",
+      "notebook_light_leftovers": 0
+     }
+    }
+   },
+   "opened": {
+    "title": "Poetry",
+    "toc_items": 434,
+    "chapter_label": "Poetry  ·  第 1/379 章",
+    "status": "跳转到：Poetry"
+   },
+   "shelf": {
+    "columns": [
+     110,
+     68,
+     42
+    ],
+    "sum": 220,
+    "panel": 230,
+    "overflow": false
+   },
+   "toolbar": {
+    "书架": 44,
+    "上一页": 54,
+    "下一页": 54,
+    "Poetry  ·  第 1/379 章": 98,
+    "加书签": 54,
+    "朗读": 44,
+    "查词": 44,
+    "Aa 设置": 58,
+    "＋": 39,
+    "−": 39
+   },
+   "narrow": {
+    "compact": true,
+    "left_mapped": false,
+    "right_mapped": false,
+    "text_width": 326
+   }
+  },
+  {
+   "label": "中文社科·2大章",
+   "path": "tools/cache/reader/books/2c28800f558e1c6b-Kindle电子书-《乌合之众》.epub",
+   "parse": {
+    "ok": true,
+    "kb": 151,
+    "title": "乌合之众",
+    "language": "zh",
+    "chapters": 2,
+    "blocks": 1390,
+    "toc": 2,
+    "longest_block": 259,
+    "tiny_blocks": 0.001,
+    "words": 85665
+   },
+   "modes": {
+    "scroll": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 42211,
+     "display_lines": 1389,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 54,
+     "right_page_chars": 0
+    },
+    "page": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 574,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 54,
+     "right_page_chars": 0
+    },
+    "dual": {
+     "text_width": 219,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 574,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 54,
+     "right_page_chars": 641
+    }
+   },
+   "themes": {
+    "light": {
+     "text_bg": "#FFFFFF",
+     "tree_even": "#FFFFFF",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "sepia": {
+     "text_bg": "#F7F1E3",
+     "tree_even": "#FBF6EA",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "dark": {
+     "text_bg": "#111827",
+     "tree_even": "#0B1220",
+     "shelf_panel": "ttk-frame(no bg option)",
+     "chrome": {
+      "header_fg": "#111827",
+      "header_bg": "#f4f6fa",
+      "chapter_bg": "#ffffff",
+      "tree_style": "Reader.Treeview",
+      "tree_field": "#0B1220",
+      "card_style": "Reader.Card.TFrame",
+      "nb_style": "Reader.TNotebook",
+      "notebook_light_leftovers": 0
+     }
+    }
+   },
+   "opened": {
+    "title": "乌合之众",
+    "toc_items": 2,
+    "chapter_label": "第 1 章  ·  第 1/2 章",
+    "status": "跳转到：第 1 章"
+   },
+   "shelf": {
+    "columns": [
+     110,
+     68,
+     42
+    ],
+    "sum": 220,
+    "panel": 230,
+    "overflow": false
+   },
+   "toolbar": {
+    "书架": 44,
+    "上一页": 54,
+    "下一页": 54,
+    "第 1 章  ·  第 1/2 章": 91,
+    "加书签": 54,
+    "朗读": 44,
+    "查词": 44,
+    "Aa 设置": 58,
+    "＋": 39,
+    "−": 39
+   },
+   "narrow": {
+    "compact": true,
+    "left_mapped": false,
+    "right_mapped": false,
+    "text_width": 326
+   }
+  },
+  {
+   "label": "极小样本·1章",
+   "path": "tools/cache/reader/books/9fd7247c320aeefe-gaokong.epub",
+   "parse": {
+    "ok": true,
+    "kb": 1,
+    "title": "天方夜谭",
+    "language": "zh",
+    "chapters": 1,
+    "blocks": 52,
+    "toc": 1,
+    "longest_block": 13,
+    "tiny_blocks": 0.019,
+    "words": 658
+   },
+   "modes": {
+    "scroll": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 762,
+     "display_lines": 105,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 4,
+     "right_page_chars": 0
+    },
+    "page": {
+     "text_width": 447,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 177,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 4,
+     "right_page_chars": 0
+    },
+    "dual": {
+     "text_width": 218,
+     "text_height": 531,
+     "mapped": true,
+     "chars": 177,
+     "display_lines": 27,
+     "visible_lines": 27,
+     "overflow": false,
+     "scrollbar": true,
+     "pages": 4,
+     "right_page_chars": 193
+    }
+   },
+   "themes": {
+    "light": {
+     "text_bg": "#FFFFFF",
+     "tree_even": "#FFFFFF",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "sepia": {
+     "text_bg": "#F7F1E3",
+     "tree_even": "#FBF6EA",
+     "shelf_panel": "ttk-frame(no bg option)"
+    },
+    "dark": {
+     "text_bg": "#111827",
+     "tree_even": "#0B1220",
+     "shelf_panel": "ttk-frame(no bg option)",
+     "chrome": {
+      "header_fg": "#111827",
+      "header_bg": "#f4f6fa",
+      "chapter_bg": "#ffffff",
+      "tree_style": "Reader.Treeview",
+      "tree_field": "#0B1220",
+      "card_style": "Reader.Card.TFrame",
+      "nb_style": "Reader.TNotebook",
+      "notebook_light_leftovers": 0
+     }
+    }
+   },
+   "opened": {
+    "title": "天方夜谭",
+    "toc_items": 1,
+    "chapter_label": "第 1 部分  ·  第 1/1 章",
+    "status": "跳转到：第 1 部分"
+   },
+   "shelf": {
+    "columns": [
+     110,
+     68,
+     42
+    ],
+    "sum": 220,
+    "panel": 230,
+    "overflow": false
+   },
+   "toolbar": {
+    "书架": 44,
+    "上一页": 54,
+    "下一页": 54,
+    "第 1 部分  ·  第 1/1 章": 101,
+    "加书签": 54,
+    "朗读": 44,
+    "查词": 44,
+    "Aa 设置": 58,
+    "＋": 39,
+    "−": 39
+   },
+   "narrow": {
+    "compact": true,
+    "left_mapped": false,
+    "right_mapped": false,
+    "text_width": 325
+   }
+  },
+  {
+   "label": "损坏样本·空container",
+   "path": "_test/mobi-samples/08-real-epub.epub",
+   "parse": {
+    "ok": false,
+    "error": "ValueError: EPUB 里找不到 OPF 书目文件"
+   },
+   "modes": {},
+   "themes": {}
+  }
+ ],
+ "issues": [],
+ "chain": {
+  "total": 39,
+  "shelf_view": {
+   "view": "cover",
+   "cover_cards": 39,
+   "books": 39
+  },
+  "filter": {
+   "query": "唐诗三百首",
+   "rows": 3,
+   "shown": [
+    "唐诗三百首",
+    "",
+    "25%"
+   ],
+   "opened": "唐诗三百首",
+   "expected": "唐诗三百首"
+  },
+  "switch": [
+   {
+    "key": "8183dffcd6b1",
+    "want": "唐诗三百首",
+    "got": "唐诗三百首",
+    "chapter": 0,
+    "chapters": 2,
+    "label": "第 1 章  ·  第 1/2 章"
+   },
+   {
+    "key": "5bc6a962c3c7",
+    "want": "紅樓夢",
+    "got": "紅樓夢",
+    "chapter": 0,
+    "chapters": 12,
+    "label": "第 1 章  ·  第 1/12 章"
+   },
+   {
+    "key": "b4a89667d653",
+    "want": "论语",
+    "got": "论语",
+    "chapter": 0,
+    "chapters": 20,
+    "label": "学而篇  ·  第 1/20 章"
+   }
+  ],
+  "broken": {
+   "doc_after_fail": null,
+   "empty_mapped": true,
+   "busy_mapped": false,
+   "status": "打开失败：EPUB 里找不到 OPF 书目文件"
+  },
+  "bookmark_guard": "no-exception"
+ },
+ "screen": {
+  "size": [
+   3840,
+   2160
+  ]
+ },
+ "runtime": {
+  "python": "3.11.9",
+  "ttkbootstrap": true,
+  "pillow": true,
+  "opencc": true
+ },
+ "environment": {
+  "calibre_installed": false,
+  "needs_convert_in_shelf": 22,
+  "note": "MOBI/AZW/AZW3/PRC 需本机 Calibre(ebook-convert) 转换；TXT/MD 走内置转换无需外部工具。未装 Calibre 时打不开 MOBI 属环境限制，验收仅以 EPUB 验证选书/打开/切换链路。",
+  "mobi_open": {
+   "book": "唐诗三百首",
+   "ext": ".azw3",
+   "doc_after_fail": null,
+   "empty_mapped": true,
+   "status": "打开失败：没找到 Calibre（ebook-convert），转不了 MOBI/AZW3；先装 Calibre，或改用 EPUB"
+  }
+ },
+ "tk_errors": [],
+ "shots": [
+  "01-scroll.png",
+  "01b-cover.png",
+  "02-page.png",
+  "03-dual.png",
+  "04-dark.png",
+  "04b-cover-dark.png",
+  "05-settings.png",
+  "06-narrow.png"
+ ]
+}
+REPORT_JSON_END
+
+样本 10 本，发现 0 类问题，Tk 回调异常 0 条。

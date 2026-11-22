@@ -1,6 +1,6 @@
 # Kindle 桥 —— 运行依赖
 #
-# 唯一的**核心**第三方依赖就是它：OpenCC 简繁转换内核。
+# 核心第三方依赖只有两个：OpenCC 简繁转换内核 + ttkbootstrap 桌面主题层。
 # （「朗读」TTS 是可选功能，单独在 requirements-tts.txt 里，需 Python 3.9~3.11。）
 #   上游项目（事实标准，MIT License）：https://github.com/BYVoid/OpenCC
 #   这里用 PyPI 上的纯 Python 移植版：opencc-python-reimplemented
@@ -10,6 +10,10 @@
 #   如果装不上（比如内网 pip 源里没有），程序会自动回退到项目自带的
 #   t2s/s2t 数据表（kindle/data/），功能不中断，只是冷僻字覆盖差一点。
 opencc-python-reimplemented>=0.1.7
+
+# 桌面 UI 主题层（MIT）：ttk 语义样式、bootstyle 按钮、通知组件。
+# 固定小版本避免 2.x 的 theme API 变更影响界面；Pillow 是其唯一依赖。
+ttkbootstrap>=1.10,<1.11
 
 # ---------------------------------------------------------------------------
 # 说明：其余依赖全部是 Python 标准库，无需安装：

@@ -1,0 +1,21 @@
+CC-CEDICT 数据署名与许可声明
+================================
+
+文件：cc-cedict.txt.gz（原样分发，未经修改、未经裁剪）
+
+来源：MDBG Chinese Dictionary / CC-CEDICT 项目
+      https://www.mdbg.net/chinese/dictionary?page=cedict
+      官方下载：https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz
+
+许可：Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+      https://creativecommons.org/licenses/by-sa/4.0/
+      法律条款：https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+说明：
+- CC-CEDICT 由 Paul Denisowski 于 1997 年发起，现由 MDBG 与全球志愿者持续维护；
+- 本项目仅在离线查词功能中读取本文件，未改动原始数据；
+- 运行时解析出「词头 → 拼音/释义」的内存索引，不生成衍生数据文件；
+- 若你改写、裁剪或扩展本词库并对外分发，请按 CC BY-SA 4.0 以相同方式共享你的改动，
+  并保留本署名文件。
+
+获取日期：2026-11-19（MDBG 页面标注当日发布，含 125,446 条词条）

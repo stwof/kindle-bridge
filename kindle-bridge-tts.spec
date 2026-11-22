@@ -23,25 +23,28 @@ BASE = os.path.abspath(os.getcwd())
 
 _opencc_datas = collect_data_files("opencc")
 _opencc_hidden = collect_submodules("opencc")
+try:
+    _ttk_hidden = collect_submodules("ttkbootstrap")
+except Exception:  # pragma: no cover
+    _ttk_hidden = []
 
 # Coqui TTS 与其依赖（PyTorch 等）的数据与子模块，必须收集，否则 exe 起来 import 失败。
 _tts_datas = collect_data_files("TTS")
 _tts_hidden = collect_submodules("TTS")
 
 a = Analysis(
-    ["app.py"],
+    ["desktop_app.py"],
     pathex=[BASE],
     binaries=[],
     datas=[
-        (os.path.join(BASE, "web"), "web"),
         (os.path.join(BASE, "kindle", "data"), "kindle/data"),
     ] + _opencc_datas + _tts_datas,
-    hiddenimports=_opencc_hidden + _tts_hidden,
+    hiddenimports=_opencc_hidden + _tts_hidden + _ttk_hidden,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
-        "tkinter", "matplotlib", "pytest", "setuptools",
+        "matplotlib", "pytest", "setuptools",
         "pip", "wheel", "sqlite3.test",
     ],
     win_no_prefer_redirects=False,
@@ -66,7 +69,7 @@ exe = EXE(
     upx=True,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,
+    console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

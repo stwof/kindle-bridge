@@ -8,6 +8,8 @@
 | 组件 | 用途 | 许可 | 位置 |
 |---|---|---|---|
 | [OpenCC](https://github.com/BYVoid/OpenCC) (BYVoid) | 简繁转换字典与算法 | Apache-2.0 | 桌面端经 `opencc-python-reimplemented` 依赖引入；小程序端 `miniprogram/vendor/t2cn.js`、`miniprogram/pkg-trad/vendor/cn2t.js` |
+| [ttkbootstrap](https://github.com/israel-dryer/ttkbootstrap) | 桌面端 UI 主题层：统一按钮/输入/表格样式、明暗主题与通知 | MIT | `pip install -r requirements.txt` 安装；未安装时自动退回原生 tkinter 主题 |
+| [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict) | 阅读器离线汉英词典（约 12.5 万词条，繁简词头） | CC BY-SA 4.0 | `kindle/data/cc-cedict.txt.gz`；署名见 `kindle/data/CC-CEDICT-NOTICE.txt` |
 | [opencc-python-reimplemented](https://pypi.org/project/opencc-python-reimplemented/) | OpenCC 的纯 Python 移植（桌面端唯一第三方依赖） | MIT | 由 `pip install -r requirements.txt` 安装 |
 | [fflate](https://github.com/101arrowz/fflate) | 小程序端 EPUB 的 zip 读写 | MIT | `miniprogram/vendor/fflate.js` |
 | [epub.js](https://github.com/futurepress/epub.js) | 阅读器：在浏览器里渲染 EPUB | BSD-2-Clause（FreeBSD 式） | `web/vendor/epub.min.js` |
@@ -19,6 +21,8 @@
 - fflate：`miniprogram/vendor/LICENSES/fflate-LICENSE.txt`
 - epub.js：`web/vendor/LICENSES/epubjs-LICENSE.txt`
 - JSZip：`web/vendor/LICENSES/jszip-LICENSE.txt`
+- CC-CEDICT：`kindle/data/CC-CEDICT-NOTICE.txt`
+- ttkbootstrap：<https://github.com/israel-dryer/ttkbootstrap/blob/main/LICENSE>
 
 ## 可选功能依赖（pip 安装，不随包分发）
 
@@ -53,7 +57,7 @@
 
 | 数据 | 用途 | 许可 | 获取方式 |
 |---|---|---|---|
-| [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) | 中英词典，用于生成 KOReader 划词查词的 StarDict 字典 | CC BY-SA 4.0 | `python kindle/dictbuild.py` 自行下载 |
+| [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cedict) | 生成 KOReader 划词查词用的 StarDict 字典 | CC BY-SA 4.0 | `python kindle/dictbuild.py` 自行下载（阅读器内置词库已随包提供，不必重复下载） |
 | [chinese-poetry](https://github.com/chinese-poetry/chinese-poetry) | 中文诗词与四书五经语料，用于「中文经典」文库 | MIT | `python _tools/fetch-chinese-poetry.py` 自行下载 |
 
 ## 外部服务与工具

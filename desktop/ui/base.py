@@ -1,0 +1,65 @@
+# -*- coding: utf-8 -*-
+"""页面基类与页头文案。"""
+from __future__ import annotations
+
+import tkinter as tk
+
+from desktop import theme
+
+SECTION_HINTS = {
+    "dashboard": "本机数据、设备状态与常用入口，一屏掌握。",
+    "reader": "离线阅读、目录跳转、全文检索与划词查询。",
+    "library": "本机书目与 Kindle 设备里的书，统一整理。",
+    "deliver": "把选好的书投送到已连接的 Kindle。",
+    "convert": "简繁转换，生成 EPUB / AZW3。",
+    "voice": "本地语音合成与整本有声书导出。",
+    "freebooks": "检索合法公版书源并下载到收书架。",
+    "notes": "Kindle 标注与生词汇总。",
+    "export": "把标注和生词导出为常用格式。",
+    "guide": "桌面版操作说明与常见问题。",
+}
+
+
+class Section:
+    key = ""
+    title = ""
+    subtitle = ""
+
+    def __init__(self, app: "DesktopApp") -> None:
+        self.app = app
+        self.frame = tk.Frame(app.content, bg=theme.BG)
+        self.frame.grid(row=0, column=0, sticky="nsew")
+        self._header(self.title, self.subtitle)
+        self.build()
+
+    def _header(self, title: str, subtitle: str) -> None:
+        """统一页头：英文眉标 + 中文标题 + 一句话说明 + 右侧动作区。"""
+        box = tk.Frame(self.frame, bg=theme.BG)
+        self.header_box = box  # 页头是全局 chrome，不跟随阅读器夜间主题
+        box.pack(fill="x", padx=28, pady=(22, 0))
+        left = tk.Frame(box, bg=theme.BG)
+        left.pack(side="left", fill="y")
+        tk.Label(left, text=subtitle.upper(), bg=theme.BG, fg=theme.PRIMARY,
+                 font=theme.font(8, True)).pack(anchor="w")
+        self.header_title = tk.Label(left, text=title, bg=theme.BG, fg=theme.TEXT,
+                                     font=theme.font(21, True))
+        self.header_title.pack(anchor="w", pady=(4, 0))
+        hint = SECTION_HINTS.get(self.key, "")
+        if hint:
+            tk.Label(left, text=hint, bg=theme.BG, fg=theme.MUTED,
+                     font=theme.font(9)).pack(anchor="w", pady=(5, 0))
+        self.actions = tk.Frame(box, bg=theme.BG)
+        self.actions.pack(side="right", pady=(18, 0))
+        theme.divider(self.frame).pack(fill="x", padx=28, pady=(16, 0))
+
+    def build(self) -> None:
+        raise NotImplementedError
+
+    def run_async(self, fn, done=None, error=None) -> None:
+        self.app.run_async(fn, done, error)
+
+    def on_show(self) -> None:
+        pass
+
+    def on_hide(self) -> None:
+        pass

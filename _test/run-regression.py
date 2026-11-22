@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""一条命令跑完整回归：Python 单测 + 小程序 + 前端 DOM 桩 + 真实浏览器端到端。
+"""一条命令跑完整回归：Python 业务单测 + 桌面版内核/界面冒烟 + 小程序。
 
 为什么要这个脚本：此前每加一个功能就要手动敲一长串命令，容易漏、也不��判断
 到底哪一项真的挂了。现在统一在这里跑，末了给一张汇总表。
 
 用法：
     python _test/run-regression.py              # 全跑
-    python _test/run-regression.py --quick      # 跳过浏览器端到端（快很多）
+    python _test/run-regression.py --quick      # 跳过可选的联网项（快很多）
     python _test/run-regression.py --only reader tts
 
 注意：公版书库那组要连外网，在带 SSL 中间人代理的环境里会以
@@ -127,7 +127,11 @@ PY_TESTS = [
     ("简繁转换接口", ["test-zhconv.py"]),
     ("阅读器后端", ["test-reader.py"]),
     ("阅读器增强(搜索/书签)", ["test-search-bookmarks.py"]),
+    ("桌面版(内核/界面)", ["test-desktop.py"]),
+    ("日志与异常兜底", ["test-logs.py"]),
+    ("阅读器v3交互", ["test-reader-v3.py"]),
     ("字典", ["test-dict.py"]),
+    ("字典界面交互", ["test-dict-ui.py"]),
     ("语音合成", ["test-tts.py"]),
     ("MOBI 体检", ["test-mobi.py"]),
     ("本地经典", ["test-classics.py"]),
@@ -171,20 +175,9 @@ def main() -> int:
         results.append(r)
         print("  " + fmt(r))
 
-    print("\n【三】前端 DOM 桩（需要服务）")
-    if want("前端DOM桩"):
-        port = free_port(8791)
-        with Server(port):
-            r = run("前端DOM桩", ["node", os.path.join(HERE, "frontend-smoke.js")])
-        results.append(r)
-        print("  " + fmt(r))
-
-    if not args.quick and want("浏览器端到端"):
-        print("\n【四】真实浏览器端到端（Edge + CDP，会开无头窗口）")
-        port = free_port(8795)
-        with Server(port):
-            r = run("浏览器端到端", ["node", os.path.join(HERE, "reader-e2e.js"), str(port)],
-                    timeout=900)
+    print("\n【三】桌面图形界面")
+    if want("桌面界面") or want("桌面版"):
+        r = run("桌面界面构建", [py, os.path.join(ROOT, "desktop_app.py"), "--selftest"])
         results.append(r)
         print("  " + fmt(r))
 
