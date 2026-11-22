@@ -22,7 +22,7 @@ REPORT_JSON_BEGIN
    "modes": {
     "scroll": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 84241,
      "display_lines": 2714,
@@ -34,7 +34,7 @@ REPORT_JSON_BEGIN
     },
     "page": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 751,
      "display_lines": 26,
@@ -45,8 +45,8 @@ REPORT_JSON_BEGIN
      "right_page_chars": 0
     },
     "dual": {
-     "text_width": 219,
-     "text_height": 531,
+     "text_width": 366,
+     "text_height": 520,
      "mapped": true,
      "chars": 751,
      "display_lines": 26,
@@ -116,7 +116,7 @@ REPORT_JSON_BEGIN
     "compact": true,
     "left_mapped": false,
     "right_mapped": false,
-    "text_width": 326
+    "text_width": 325
    }
   },
   {
@@ -137,7 +137,7 @@ REPORT_JSON_BEGIN
    "modes": {
     "scroll": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 67790,
      "display_lines": 774,
@@ -149,7 +149,7 @@ REPORT_JSON_BEGIN
     },
     "page": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 753,
      "display_lines": 27,
@@ -160,8 +160,8 @@ REPORT_JSON_BEGIN
      "right_page_chars": 0
     },
     "dual": {
-     "text_width": 219,
-     "text_height": 531,
+     "text_width": 366,
+     "text_height": 520,
      "mapped": true,
      "chars": 753,
      "display_lines": 27,
@@ -252,7 +252,7 @@ REPORT_JSON_BEGIN
    "modes": {
     "scroll": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 695,
      "display_lines": 35,
@@ -264,7 +264,7 @@ REPORT_JSON_BEGIN
     },
     "page": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 497,
      "display_lines": 27,
@@ -275,8 +275,8 @@ REPORT_JSON_BEGIN
      "right_page_chars": 0
     },
     "dual": {
-     "text_width": 219,
-     "text_height": 531,
+     "text_width": 365,
+     "text_height": 520,
      "mapped": true,
      "chars": 497,
      "display_lines": 27,
@@ -346,7 +346,7 @@ REPORT_JSON_BEGIN
     "compact": true,
     "left_mapped": false,
     "right_mapped": false,
-    "text_width": 326
+    "text_width": 325
    }
   },
   {
@@ -367,7 +367,7 @@ REPORT_JSON_BEGIN
    "modes": {
     "scroll": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 381,
      "display_lines": 47,
@@ -379,7 +379,7 @@ REPORT_JSON_BEGIN
     },
     "page": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 239,
      "display_lines": 27,
@@ -390,8 +390,8 @@ REPORT_JSON_BEGIN
      "right_page_chars": 0
     },
     "dual": {
-     "text_width": 218,
-     "text_height": 531,
+     "text_width": 366,
+     "text_height": 520,
      "mapped": true,
      "chars": 239,
      "display_lines": 27,
@@ -461,7 +461,7 @@ REPORT_JSON_BEGIN
     "compact": true,
     "left_mapped": false,
     "right_mapped": false,
-    "text_width": 325
+    "text_width": 326
    }
   },
   {
@@ -482,7 +482,7 @@ REPORT_JSON_BEGIN
    "modes": {
     "scroll": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 25296,
      "display_lines": 2763,
@@ -494,7 +494,7 @@ REPORT_JSON_BEGIN
     },
     "page": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 223,
      "display_lines": 27,
@@ -505,8 +505,8 @@ REPORT_JSON_BEGIN
      "right_page_chars": 0
     },
     "dual": {
-     "text_width": 219,
-     "text_height": 531,
+     "text_width": 366,
+     "text_height": 520,
      "mapped": true,
      "chars": 223,
      "display_lines": 27,
@@ -576,7 +576,7 @@ REPORT_JSON_BEGIN
     "compact": true,
     "left_mapped": false,
     "right_mapped": false,
-    "text_width": 325
+    "text_width": 326
    }
   },
   {
@@ -597,7 +597,7 @@ REPORT_JSON_BEGIN
    "modes": {
     "scroll": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 1091,
      "display_lines": 37,
@@ -609,7 +609,7 @@ REPORT_JSON_BEGIN
     },
     "page": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 891,
      "display_lines": 26,
@@ -620,8 +620,8 @@ REPORT_JSON_BEGIN
      "right_page_chars": 0
     },
     "dual": {
-     "text_width": 219,
-     "text_height": 531,
+     "text_width": 365,
+     "text_height": 520,
      "mapped": true,
      "chars": 891,
      "display_lines": 26,
@@ -691,7 +691,7 @@ REPORT_JSON_BEGIN
     "compact": true,
     "left_mapped": false,
     "right_mapped": false,
-    "text_width": 326
+    "text_width": 325
    }
   },
   {
@@ -712,7 +712,7 @@ REPORT_JSON_BEGIN
    "modes": {
     "scroll": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 34,
      "display_lines": 7,
@@ -724,7 +724,7 @@ REPORT_JSON_BEGIN
     },
     "page": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 34,
      "display_lines": 7,
@@ -735,8 +735,8 @@ REPORT_JSON_BEGIN
      "right_page_chars": 0
     },
     "dual": {
-     "text_width": 219,
-     "text_height": 531,
+     "text_width": 365,
+     "text_height": 520,
      "mapped": true,
      "chars": 34,
      "display_lines": 7,
@@ -806,7 +806,7 @@ REPORT_JSON_BEGIN
     "compact": true,
     "left_mapped": false,
     "right_mapped": false,
-    "text_width": 326
+    "text_width": 325
    }
   },
   {
@@ -827,7 +827,7 @@ REPORT_JSON_BEGIN
    "modes": {
     "scroll": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 42211,
      "display_lines": 1389,
@@ -839,7 +839,7 @@ REPORT_JSON_BEGIN
     },
     "page": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 574,
      "display_lines": 27,
@@ -850,8 +850,8 @@ REPORT_JSON_BEGIN
      "right_page_chars": 0
     },
     "dual": {
-     "text_width": 219,
-     "text_height": 531,
+     "text_width": 366,
+     "text_height": 520,
      "mapped": true,
      "chars": 574,
      "display_lines": 27,
@@ -942,7 +942,7 @@ REPORT_JSON_BEGIN
    "modes": {
     "scroll": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 762,
      "display_lines": 105,
@@ -954,7 +954,7 @@ REPORT_JSON_BEGIN
     },
     "page": {
      "text_width": 447,
-     "text_height": 531,
+     "text_height": 520,
      "mapped": true,
      "chars": 177,
      "display_lines": 27,
@@ -965,8 +965,8 @@ REPORT_JSON_BEGIN
      "right_page_chars": 0
     },
     "dual": {
-     "text_width": 218,
-     "text_height": 531,
+     "text_width": 366,
+     "text_height": 520,
      "mapped": true,
      "chars": 177,
      "display_lines": 27,
@@ -1036,7 +1036,7 @@ REPORT_JSON_BEGIN
     "compact": true,
     "left_mapped": false,
     "right_mapped": false,
-    "text_width": 325
+    "text_width": 326
    }
   },
   {
@@ -1052,11 +1052,11 @@ REPORT_JSON_BEGIN
  ],
  "issues": [],
  "chain": {
-  "total": 39,
+  "total": 41,
   "shelf_view": {
    "view": "cover",
-   "cover_cards": 39,
-   "books": 39
+   "cover_cards": 41,
+   "books": 41
   },
   "filter": {
    "query": "唐诗三百首",
@@ -1101,7 +1101,12 @@ REPORT_JSON_BEGIN
    "busy_mapped": false,
    "status": "打开失败：EPUB 里找不到 OPF 书目文件"
   },
-  "bookmark_guard": "no-exception"
+  "bookmark_guard": "no-exception",
+  "reader_features": {
+   "mini_map_spans": 2,
+   "chapters": 2,
+   "stats_session": true
+  }
  },
  "screen": {
   "size": [
@@ -1136,7 +1141,8 @@ REPORT_JSON_BEGIN
   "04-dark.png",
   "04b-cover-dark.png",
   "05-settings.png",
-  "06-narrow.png"
+  "06-narrow.png",
+  "07-immersive.png"
  ]
 }
 REPORT_JSON_END

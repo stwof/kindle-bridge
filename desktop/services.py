@@ -186,6 +186,14 @@ def save_progress(key: str, percent: float, loc: str, chapter: str) -> dict:
     return reader_mod.save_progress(key, percent=percent, cfi=loc, chapter=chapter)
 
 
+def reading_stats(key: str) -> dict:
+    return reader_mod.stats_of(key)
+
+
+def add_reading_time(key: str, seconds: float, pages: int = 0) -> dict:
+    return reader_mod.add_reading_time(key, seconds, pages)
+
+
 def add_bookmark(key: str, loc: str, href: str, chapter: str, excerpt: str) -> dict:
     return reader_mod.add_bookmark(key, cfi=loc, href=href, chapter=chapter, excerpt=excerpt)
 

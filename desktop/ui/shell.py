@@ -178,6 +178,7 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self.main.grid_rowconfigure(1, weight=1)
 
         top = tk.Frame(self.main, bg=theme.BG, height=44)
+        self.top_bar = top
         top.grid(row=0, column=0, sticky="ew", padx=22, pady=(18, 0))
         toggle = tk.Button(top, text="☰", font=theme.font(13), bg=theme.BG,
                            fg=theme.MUTED, bd=0, relief="flat", cursor="hand2",

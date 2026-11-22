@@ -38,6 +38,7 @@ READABLE_EXT = (EPUB_EXT,) + TXT_EXT + MOBI_EXT
 _DATA = paths_mod.data_dir()
 SHELF_DIR = os.path.join(_DATA, "bookshelf")
 PROGRESS_PATH = os.path.join(SHELF_DIR, "progress.json")
+STATS_PATH = os.path.join(SHELF_DIR, "reading-stats.json")
 ANNOT_PATH = os.path.join(SHELF_DIR, "annotations.json")
 BOOKMARK_PATH = os.path.join(SHELF_DIR, "bookmarks.json")
 _BOOKS_CACHE = os.path.join(_DATA, "tools", "cache", "reader", "books")
@@ -485,6 +486,39 @@ def save_progress(key: str, percent: float = 0, cfi: str = "", chapter: str = ""
         if not _write_json(PROGRESS_PATH, data):
             return {"ok": False, "error": "写不进书架目录，检查磁盘权限"}
     return {"ok": True, "last": data[key]}
+
+
+def stats_of(key: str) -> dict:
+    """单本书的累计阅读统计（时长秒 / 翻页数 / 会话数）。"""
+    if not (key or "").strip():
+        return {}
+    return dict(_read_json(STATS_PATH).get(key) or {})
+
+
+def add_reading_time(key: str, seconds: float, pages: int = 0) -> dict:
+    """累加阅读时长与翻页数；纯本地 JSON，和进度文件同一目录。
+
+    统计只写固定的 STATS_PATH，key 仅作字典键，不做路径拼接，
+    因此不套用书目标识的严格校验（测试/外部调用可用任意非空 key）。
+    """
+    if not (key or "").strip():
+        return {"ok": False, "error": "无效的书目标识"}
+    seconds = max(0.0, float(seconds or 0))
+    pages = max(0, int(pages or 0))
+    if seconds < 1 and pages <= 0:
+        return {"ok": True, "skipped": True}
+    with _lock:
+        data = _read_json(STATS_PATH)
+        cur = data.get(key) or {"seconds": 0.0, "pages": 0, "sessions": 0}
+        cur["seconds"] = round(float(cur.get("seconds") or 0) + seconds, 1)
+        cur["pages"] = int(cur.get("pages") or 0) + pages
+        if seconds >= 30:  # 只有有效阅读才计一次会话，避免点开即退
+            cur["sessions"] = int(cur.get("sessions") or 0) + 1
+        cur["at"] = int(time.time())
+        data[key] = cur
+        if not _write_json(STATS_PATH, data):
+            return {"ok": False, "error": "写不进书架目录，检查磁盘权限"}
+    return {"ok": True, "stats": cur}
 
 
 def load_annots() -> dict:

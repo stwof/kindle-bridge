@@ -109,6 +109,8 @@ def main() -> int:
     svc.add_bookmark = lambda *a, **k: {}
     svc.add_annotation = lambda *a, **k: {}
     svc.book_meta = lambda k: {"last": {}, "bookmarks": []}
+    # 阅读统计只验证采集，不写真实 bookshelf/reading-stats.json
+    svc.add_reading_time = lambda *a, **k: {"ok": True}
 
     errors: list[str] = []
     report: dict = {
@@ -418,6 +420,21 @@ def main() -> int:
         }
     report["environment"] = env
 
+    # 阅读器新增能力：迷你地图刻度数与章节数一致、打开书即开始统计会话
+    reader.open_book(epub_books[0]["key"])
+    pump(app, 60)
+    feats = {
+        "mini_map_spans": len(getattr(reader, "_mini_spans", [])),
+        "chapters": len(reader.doc.chapters) if reader.doc else 0,
+        "stats_session": bool(getattr(reader, "_session_start", 0)),
+    }
+    chain["reader_features"] = feats
+    if reader.doc and feats["mini_map_spans"] != feats["chapters"]:
+        report["issues"].append({"kind": "章节迷你地图未按章生成",
+                                 "detail": feats})
+    if not feats["stats_session"]:
+        report["issues"].append({"kind": "打开书未开始阅读统计", "detail": feats})
+
     report["chain"] = chain
     report["tk_errors"] = errors
 
@@ -456,6 +473,9 @@ def main() -> int:
             reader._layout_changed()
             pump(app, 15)
             grab("03-dual.png")
+            if not reader._auto_hidden_right:
+                report["issues"].append({"kind": "双页未自动收起右栏给正文让宽",
+                                         "width": app.winfo_width()})
             reader.theme_var.set("dark")
             reader._theme_changed()
             pump(app, 15)
@@ -478,6 +498,17 @@ def main() -> int:
             if reader._settings_win is not None:
                 reader._settings_win.destroy()
                 reader._settings_win = None
+            # 专注模式：隐藏页头 / 工具栏 / 两侧栏，只留正文
+            reader.layout_var.set("scroll")
+            reader._layout_changed()
+            pump(app, 10)
+            reader.toggle_immersive()
+            pump(app, 20)
+            if not reader._immersive or reader.left_panel.winfo_ismapped():
+                report["issues"].append({"kind": "沉浸模式未生效", "book": "screenshot"})
+            grab("07-immersive.png")
+            reader.toggle_immersive()
+            pump(app, 10)
             app.geometry("960x620")
             pump(app, 15)
             grab("06-narrow.png")

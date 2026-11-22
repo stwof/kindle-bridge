@@ -21,6 +21,7 @@ except ImportError:
     ttkb = None
     ToastNotification = None
 
+from desktop import logs
 from desktop import services as svc
 from desktop import theme
 from desktop.epubdoc import Chapter
@@ -180,6 +181,14 @@ class ReaderSection(Section):
         self._cover_imgs: dict[str, tk.Widget] = {}
         self._cover_cards: dict[str, tk.Widget] = {}
         self._cover_pending: set[str] = set()
+        # 沉浸 / 双页自适应 / 阅读统计状态
+        self._immersive = False
+        self._auto_hidden_right = False
+        self._session_start = 0.0
+        self._session_seconds = 0.0
+        self._session_pages = 0
+        self._stats_job = ""
+        self._stats_key = ""
 
         center = theme.card(body, style="Reader.Card.TFrame")
         center.grid(row=1, column=1, sticky="nsew")
@@ -229,8 +238,17 @@ class ReaderSection(Section):
         self.empty_view.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.8)
         self.reader_busy = theme.Busy(center, "正在准备书籍…")
 
+        # 章节迷你地图：按章节体量画整书密度条，点哪跳哪
+        self.mini_map = tk.Canvas(center, height=9, bd=0, highlightthickness=0,
+                                  bg=theme.CARD, cursor="hand2")
+        self.mini_map.grid(row=2, column=0, columnspan=4, sticky="ew", padx=14,
+                           pady=(0, 2))
+        self.mini_map.bind("<Button-1>", self._on_mini_map_click)
+        self.mini_map.bind("<Configure>", lambda _e: self._draw_mini_map())
+        self._mini_spans: list[tuple[float, float]] = []
+
         status = tk.Frame(center, bg=theme.CARD)
-        status.grid(row=2, column=0, columnspan=4, sticky="ew", padx=14, pady=8)
+        status.grid(row=3, column=0, columnspan=4, sticky="ew", padx=14, pady=8)
         self.progress_label = tk.Label(status, text="0%", bg=theme.CARD,
                                        fg=theme.MUTED, font=theme.font(theme.SIZE["xs"]))
         self.progress_label.pack(side="left")
@@ -241,6 +259,9 @@ class ReaderSection(Section):
         self.status_label = tk.Label(status, text="", bg=theme.CARD,
                                      fg=theme.MUTED, font=theme.font(theme.SIZE["xs"]))
         self.status_label.pack(side="right")
+        self.stats_label = tk.Label(status, text="", bg=theme.CARD,
+                                    fg=theme.MUTED, font=theme.font(theme.SIZE["xs"]))
+        self.stats_label.pack(side="right", padx=(0, 10))
 
         right = ttk.Notebook(body, style="Reader.TNotebook")
         try:
@@ -346,6 +367,14 @@ class ReaderSection(Section):
         menu.add_command(label="加入标注", command=self.annotate_selection)
         menu.add_separator()
         menu.add_command(label="复制", command=self.copy_selection)
+        # 页头右上角：专注模式入口（沉浸时页头隐藏，用 Esc 或悬浮按钮退出）
+        theme.button(self.actions, "专注模式", self.toggle_immersive,
+                     bootstyle="secondary outline").pack(side="right", padx=4)
+        self._immersive_btn = tk.Button(
+            center, text="退出专注  Esc", command=self.toggle_immersive,
+            bg="#0F172A", fg="#FFFFFF", bd=0, relief="flat", padx=10, pady=4,
+            font=theme.font(8), cursor="hand2", activebackground=theme.PRIMARY,
+            activeforeground="#FFFFFF")
         self.context_menu = menu
         # 控件已全部创建：登记一次「跟随主题」的原生控件，之后切换只刷列表
         self._collect_theme_widgets()
@@ -381,6 +410,15 @@ class ReaderSection(Section):
                  font=theme.font(theme.SIZE["lg"], True)).pack(side="left")
         theme.button(head, "恢复默认", self._reset_reading_prefs,
                      bootstyle="secondary link").pack(side="right")
+
+        # 实时预览：字体 / 字号 / 行距 / 段距 / 缩进 / 对齐 / 主题色都在这块小样里体现
+        preview = tk.Frame(win, bg=theme.CARD, highlightbackground=theme.BORDER,
+                           highlightthickness=1)
+        preview.pack(fill="x", padx=18, pady=(0, 8))
+        self.preview_text = tk.Text(preview, height=5, wrap="word", bd=0,
+                                    highlightthickness=0, state="disabled")
+        self.preview_text.pack(fill="x", padx=2, pady=2)
+        self._paint_preview()
 
         body = tk.Frame(win, bg=theme.CARD)
         body.pack(fill="both", expand=True, padx=18, pady=6)
@@ -480,11 +518,13 @@ class ReaderSection(Section):
             b.grid(row=i // 3, column=i % 3, padx=3, pady=3, sticky="ew")
             chips.grid_columnconfigure(i % 3, weight=1)
 
-        tip = tk.Label(win, text="快捷键：← / → / 空格翻页  ·  Ctrl+F 搜索  ·  Ctrl+D 书签\n"
-                                "双击取词  ·  拖选自动查词  ·  滚轮翻页（单页/双页）",
-                       bg=theme.CARD, fg=theme.MUTED,
-                       font=theme.font(theme.SIZE["2xs"]), justify="left")
-        tip.pack(fill="x", padx=18, pady=(2, 14))
+        tip_row = tk.Frame(win, bg=theme.CARD)
+        tip_row.pack(fill="x", padx=18, pady=(2, 14))
+        tk.Label(tip_row, text="← / → 翻页  ·  Ctrl+F 搜索  ·  Ctrl+D 书签  ·  双击取词",
+                 bg=theme.CARD, fg=theme.MUTED,
+                 font=theme.font(theme.SIZE["2xs"])).pack(side="left")
+        theme.button(tip_row, "全部快捷键", self._show_shortcuts,
+                     bootstyle="secondary link").pack(side="right")
         win.update_idletasks()
         x = self.app.winfo_x() + max(0, (self.app.winfo_width() - win.winfo_width()) // 2)
         y = self.app.winfo_y() + max(0, (self.app.winfo_height() - win.winfo_height()) // 2)
@@ -497,6 +537,7 @@ class ReaderSection(Section):
             except tk.TclError:
                 pass
         self._settings_win = None
+        self.preview_text = None
 
     def _pick_theme(self, key: str) -> None:
         self.preset_var.set(key)
@@ -554,6 +595,7 @@ class ReaderSection(Section):
         self.apply_theme()
         if self.doc:
             self.render()
+        self._paint_preview()
 
     def _reset_reading_prefs(self) -> None:
         defaults = {"reader_font_family": "auto", "reader_font_size": 12,
@@ -578,6 +620,80 @@ class ReaderSection(Section):
         self.preset_var.set("light")
         self._commit_reading_prefs()
         self.app.notify("已恢复默认阅读设置")
+
+    def _paint_preview(self) -> None:
+        """把当前排版设置画进设置面板的小样（实时预览）。"""
+        w = getattr(self, "preview_text", None)
+        if w is None:
+            return
+        try:
+            if not w.winfo_exists():
+                return
+            pal = self._tree_palette()
+            extra = max(0, int((self.line_space - 1.0) * self.font_size * 0.8))
+            indent = self.first_indent * self.font_size
+            w.configure(bg=pal["panel"], fg=pal["fg"],
+                        font=(self._active_family, self.font_size, self.font_weight),
+                        spacing1=extra, spacing3=self.para_space,
+                        padx=10, pady=8)
+            w.tag_configure("body", foreground=pal["fg"],
+                            justify=self.align, lmargin1=indent)
+            w.configure(state="normal")
+            w.delete("1.0", "end")
+            w.insert("end", "春江潮水连海平，海上明月共潮生。\n\n"
+                            "滟滟随波千万里，何处春江无月明。\n\n"
+                            "江流宛转绕芳甸，月照花林皆似霰。", "body")
+            w.configure(state="disabled")
+        except tk.TclError:
+            pass
+
+    def _show_shortcuts(self) -> None:
+        """快捷键说明弹窗：阅读器全部键位一屏可查。"""
+        if getattr(self, "_shortcuts_win", None) is not None:
+            try:
+                if self._shortcuts_win.winfo_exists():
+                    self._shortcuts_win.lift()
+                    return
+            except tk.TclError:
+                pass
+        win = tk.Toplevel(self.app)
+        self._shortcuts_win = win
+        win.title("阅读器快捷键")
+        win.transient(self.app)
+        win.resizable(False, False)
+        win.configure(bg=theme.CARD)
+        tk.Label(win, text="阅读器快捷键", bg=theme.CARD, fg=theme.TEXT,
+                 font=theme.font(theme.SIZE["lg"], True)).pack(
+            anchor="w", padx=18, pady=(16, 8))
+        grid = tk.Frame(win, bg=theme.CARD)
+        grid.pack(fill="both", padx=18, pady=(0, 8))
+        rows = [
+            ("← / →", "上一页 / 下一页"),
+            ("空格 / Enter", "下一页"),
+            ("PgUp / PgDn", "上一页 / 下一页"),
+            ("滚轮", "单页 / 双页翻页"),
+            ("F11", "进入 / 退出专注模式"),
+            ("Esc", "退出专注模式"),
+            ("Ctrl+F", "书内搜索"),
+            ("Ctrl+D", "添加书签"),
+            ("Ctrl+T", "切换阅读主题"),
+            ("Ctrl + = / -", "放大 / 缩小字号"),
+            ("双击正文", "取词查词"),
+            ("拖选正文", "自动查词"),
+        ]
+        for i, (key, desc) in enumerate(rows):
+            tk.Label(grid, text=key, bg=theme.CARD, fg=theme.PRIMARY,
+                     font=theme.font(theme.SIZE["xs"], True), anchor="w",
+                     width=14).grid(row=i, column=0, sticky="w", pady=2)
+            tk.Label(grid, text=desc, bg=theme.CARD, fg=theme.MUTED,
+                     font=theme.font(theme.SIZE["xs"]), anchor="w").grid(
+                row=i, column=1, sticky="w", pady=2, padx=(6, 0))
+        theme.button(win, "知道了", win.destroy,
+                     bootstyle="primary").pack(pady=(4, 14))
+        win.update_idletasks()
+        x = self.app.winfo_x() + max(0, (self.app.winfo_width() - win.winfo_width()) // 2)
+        y = self.app.winfo_y() + max(0, (self.app.winfo_height() - win.winfo_height()) // 2)
+        win.geometry(f"+{x}+{y}")
 
     @staticmethod
     def _dim(color: str, factor: float) -> str:
@@ -881,6 +997,7 @@ class ReaderSection(Section):
         self.empty_view.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.8)
 
     def open_book(self, key: str) -> None:
+        self._flush_reading_stats()
         self.status_label.configure(text="正在准备这本书…")
         self.reader_busy.show("正在解析书籍…")
         self.empty_view.place_forget()
@@ -945,6 +1062,7 @@ class ReaderSection(Section):
         else:
             self.chapter, self.para = 0, 0
         self._select_cover(key)
+        self._start_reading_session(key)
         self.render()
 
     # ---------------- 排版 ----------------
@@ -989,6 +1107,7 @@ class ReaderSection(Section):
         self.chapter_scale.configure(to=max(0, len(self.doc.chapters) - 1))
         self.chapter_scale.set(self.chapter)
         self._highlight_toc()
+        self._draw_mini_map()
 
     def _fill_text(self, widget: tk.Text, blocks: list[tuple[int, dict]],
                    mapping: bool = True) -> None:
@@ -1192,6 +1311,7 @@ class ReaderSection(Section):
     def next(self) -> None:
         if not self.doc:
             return
+        self._session_pages = getattr(self, "_session_pages", 0) + 1
         mode = self.layout_var.get()
         if mode in ("page", "dual"):
             step = 2 if mode == "dual" else 1
@@ -1215,6 +1335,7 @@ class ReaderSection(Section):
     def prev(self) -> None:
         if not self.doc:
             return
+        self._session_pages = getattr(self, "_session_pages", 0) + 1
         mode = self.layout_var.get()
         if mode in ("page", "dual"):
             step = 2 if mode == "dual" else 1
@@ -1461,6 +1582,7 @@ class ReaderSection(Section):
         self.progress_label.configure(fg=muted)
         # 章节标题在固定浅色工具栏里，文字色必须保持全局中灰，不能跟主题变浅
         self.chapter_label.configure(fg=theme.MUTED)
+        self._draw_mini_map()
 
     def _highlight_toc(self) -> None:
         """当前章在目录里加粗高亮，Koodo 式阅读位置反馈。"""
@@ -1495,6 +1617,12 @@ class ReaderSection(Section):
             self.save_current()
 
     def on_key(self, event) -> None:
+        if event.keysym == "F11":
+            self.toggle_immersive()
+            return "break"
+        if event.keysym == "Escape" and getattr(self, "_immersive", False):
+            self.toggle_immersive()
+            return "break"
         ctrl = bool(event.state & 0x0004)
         key = event.keysym.lower()
         if ctrl and key == "d":
@@ -1781,25 +1909,70 @@ class ReaderSection(Section):
         if self._dict_popup is pop:
             self._dict_popup = None
 
-    # ---------------- 响应式 ----------------
+    # ---------------- 响应式 / 沉浸 ----------------
     def toggle_side_panels(self) -> None:
         self._compact = not self._compact
         self._apply_columns()
 
+    def toggle_immersive(self) -> None:
+        """专注模式：隐藏页头、工具栏与两侧栏，正文独占窗口。"""
+        self._immersive = not getattr(self, "_immersive", False)
+        self._apply_immersive()
+
+    def _apply_immersive(self) -> None:
+        on = getattr(self, "_immersive", False)
+        try:
+            if on:
+                self._pre_compact = self._compact
+                self.header_box.pack_forget()
+                self.header_divider.pack_forget()
+                self.toolbar_bar.master.grid_remove()
+                self.reader_body.pack_configure(padx=0, pady=0)
+                # 连全局导航与顶栏一起收起，正文才真正独占窗口
+                self.app.sidebar.grid_remove()
+                self.app.top_bar.grid_remove()
+                self._immersive_btn.place(relx=0.995, rely=0.012, anchor="ne")
+            else:
+                self.header_divider.pack(fill="x", padx=28, pady=(16, 0),
+                                         before=self.reader_body)
+                self.header_box.pack(fill="x", padx=28, pady=(22, 0),
+                                     before=self.header_divider)
+                self.toolbar_bar.master.grid()
+                self.reader_body.pack_configure(padx=20, pady=(0, 18))
+                if getattr(self.app, "_sidebar_visible", True):
+                    self.app.sidebar.grid()
+                self.app.top_bar.grid()
+                self._immersive_btn.place_forget()
+        except (AttributeError, tk.TclError):
+            pass
+        self._apply_columns()
+        if self.doc:
+            self.render()
+
     def _apply_columns(self) -> None:
         body = self.center_card.master
-        if self._compact:
+        mode = self.layout_var.get()
+        dual = bool(self.doc) and mode == "dual"
+        immersive = getattr(self, "_immersive", False)
+        if self._compact or immersive:
             self.left_panel.grid_remove()
             self.right_panel.grid_remove()
             body.grid_columnconfigure(0, weight=0, minsize=0)
             body.grid_columnconfigure(2, weight=0, minsize=0)
+            self._auto_hidden_right = False
         else:
             self.left_panel.grid()
-            self.right_panel.grid()
             body.grid_columnconfigure(0, weight=0, minsize=230)
-            body.grid_columnconfigure(2, weight=0, minsize=280)
-        mode = self.layout_var.get()
-        dual = bool(self.doc) and mode == "dual"
+            # 双页 + 非宽屏：自动收起右栏，避免两页各被压到 200px 以下
+            # （1160 以下会先走 compact，无需重复处理）
+            auto_hide = dual and self.app.winfo_width() < 1360
+            self._auto_hidden_right = auto_hide
+            if auto_hide:
+                self.right_panel.grid_remove()
+                body.grid_columnconfigure(2, weight=0, minsize=0)
+            else:
+                self.right_panel.grid()
+                body.grid_columnconfigure(2, weight=0, minsize=280)
         center = self.center_card
         if dual:
             center.grid_columnconfigure(0, weight=1, minsize=180)
@@ -1816,6 +1989,100 @@ class ReaderSection(Section):
             self.reader_scroll2.grid()
         else:
             self.reader_scroll2.grid_remove()
+
+    # ---------------- 章节迷你地图 ----------------
+    def _draw_mini_map(self) -> None:
+        """按章节块数比例画整书密度条；当前章高亮，点击跳转。"""
+        c = getattr(self, "mini_map", None)
+        if c is None:
+            return
+        try:
+            pal = self._tree_palette()
+            c.configure(bg=pal["panel"])
+            c.delete("all")
+            w, h = max(1, c.winfo_width()), max(6, c.winfo_height())
+            if not self.doc or not self.doc.chapters:
+                self._mini_spans = []
+                return
+            total = sum(max(1, len(ch.blocks)) for ch in self.doc.chapters)
+            x = 0.0
+            spans = []
+            for i, ch in enumerate(self.doc.chapters):
+                span = max(1, len(ch.blocks)) / total * w
+                color = theme.PRIMARY if i == self.chapter else pal["line"]
+                c.create_rectangle(x, 2, x + max(1.0, span - 1), h - 2,
+                                   fill=color, outline="")
+                spans.append((x, x + span))
+                x += span
+            self._mini_spans = spans
+        except (AttributeError, tk.TclError):
+            pass
+
+    def _on_mini_map_click(self, event) -> None:
+        if not self.doc or not self.doc.chapters:
+            return
+        w = max(1, self.mini_map.winfo_width())
+        ratio = min(1.0, max(0.0, float(event.x) / w))
+        total = sum(max(1, len(ch.blocks)) for ch in self.doc.chapters)
+        target, acc = ratio * total, 0
+        for i, ch in enumerate(self.doc.chapters):
+            acc += max(1, len(ch.blocks))
+            if target <= acc:
+                self._jump_chapter(i)
+                return
+        self._jump_chapter(len(self.doc.chapters) - 1)
+
+    def _jump_chapter(self, idx: int) -> None:
+        self.chapter = max(0, min(idx, len(self.doc.chapters) - 1))
+        self.para = 0
+        self.page = 0
+        self.render()
+        self.save_current()
+
+    # ---------------- 阅读统计 ----------------
+    def _start_reading_session(self, key: str) -> None:
+        self._flush_reading_stats()
+        self._stats_key = key
+        self._session_start = time.time()
+        self._session_seconds = 0.0
+        self._session_pages = 0
+        self._tick_stats()
+
+    def _flush_reading_stats(self) -> None:
+        """把本次阅读时长/页数累加到 reading-stats.json（切书或离开页面时）。"""
+        key = getattr(self, "_stats_key", "")
+        start = getattr(self, "_session_start", 0.0)
+        if not key or not start:
+            return
+        total = getattr(self, "_session_seconds", 0.0) + max(0.0, time.time() - start)
+        pages = getattr(self, "_session_pages", 0)
+        if total >= 1 or pages:
+            try:
+                svc.add_reading_time(key, total, pages)
+            except Exception as exc:  # noqa: BLE001 - 统计失败不影响阅读
+                logs.log_exception("阅读统计写入失败", exc, "reader")
+        self._session_seconds = 0.0
+        self._session_pages = 0
+        self._session_start = time.time() if key else 0.0
+
+    def _tick_stats(self) -> None:
+        if self._stats_job:
+            try:
+                self.app.after_cancel(self._stats_job)
+            except Exception:  # noqa: BLE001
+                pass
+        self._stats_job = ""
+        if not getattr(self, "_session_start", 0.0):
+            return
+        total = getattr(self, "_session_seconds", 0.0) + max(
+            0.0, time.time() - self._session_start)
+        mins = int(total // 60)
+        text = f"本次 {mins} 分钟" if mins else "本次 <1 分钟"
+        try:
+            self.stats_label.configure(text=text)
+        except tk.TclError:
+            return
+        self._stats_job = self.app.after(30000, self._tick_stats)
 
     def on_resize(self, width: int, _height: int) -> None:
         want = width < 1160
@@ -1942,6 +2209,13 @@ class ReaderSection(Section):
             f"{next((ln for ln, p in self.line_map.items() if p >= self.para), 1)}.0"))
 
     def on_hide(self) -> None:
+        self._flush_reading_stats()
+        if self._stats_job:
+            try:
+                self.app.after_cancel(self._stats_job)
+            except Exception:  # noqa: BLE001
+                pass
+            self._stats_job = ""
         self.save_current()
         if self._dict_popup is not None:
             self._dict_popup_close(self._dict_popup)

@@ -50,7 +50,8 @@ class Section:
                      font=theme.font(9)).pack(anchor="w", pady=(5, 0))
         self.actions = tk.Frame(box, bg=theme.BG)
         self.actions.pack(side="right", pady=(18, 0))
-        theme.divider(self.frame).pack(fill="x", padx=28, pady=(16, 0))
+        self.header_divider = theme.divider(self.frame)
+        self.header_divider.pack(fill="x", padx=28, pady=(16, 0))
 
     def build(self) -> None:
         raise NotImplementedError

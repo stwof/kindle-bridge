@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,6 +21,7 @@ from desktop import theme            # noqa: E402
 from desktop import ui as ui_mod     # noqa: E402
 from desktop.epubdoc import EpubDocument  # noqa: E402
 from desktop.ui import DesktopApp    # noqa: E402
+from kindle import reader as reader_mod  # noqa: E402
 
 PASS = 0
 FAIL = 0
@@ -86,7 +88,9 @@ def main():
     prefs_path = os.path.join(td, "prefs.json")
     old_prefs = ui_mod.PREFS_PATH
     old_meta, old_save = svc.book_meta, svc.save_progress
+    old_stats = reader_mod.STATS_PATH
     ui_mod.PREFS_PATH = prefs_path
+    reader_mod.STATS_PATH = os.path.join(td, "reading-stats.json")
     svc.book_meta = lambda _key: {"last": {}, "bookmarks": []}
     svc.save_progress = lambda *_args, **_kw: None
     errors: list[str] = []
@@ -143,6 +147,15 @@ def main():
         app.update()
         chk(reader.font_size == 16 and reader.page_margin == 60,
             "字号与页边距写入设置")
+        chk(getattr(reader, "preview_text", None) is not None
+            and reader.preview_text.winfo_exists() == 1, "设置面板有实时预览")
+        chk("春江" in reader.preview_text.get("1.0", "end"), "预览小样已填充")
+        reader._show_shortcuts()
+        app.update()
+        chk(reader._shortcuts_win is not None
+            and reader._shortcuts_win.winfo_exists() == 1, "快捷键说明弹窗可打开")
+        reader._shortcuts_win.destroy()
+        reader._shortcuts_win = None
         chk(reader.theme_name == "green", "主题色切换")
         chk(reader._active_family == theme.resolve_family("serif"),
             "字体族按选择生效")
@@ -299,6 +312,47 @@ def main():
         reader.shelf = []
         svc.shelf = old_shelf_fn
 
+        # 7) 沉浸模式 / 双页自适应 / 章节迷你地图 / 阅读统计
+        reader._opened("stat-key", small_doc)
+        app.update()
+        chk(getattr(reader, "_session_start", 0) > 0, "打开书开始统计阅读时长")
+        reader._session_pages = 0
+        reader.next()
+        chk(reader._session_pages >= 1, "翻页计入本次页数")
+        chk(reader.mini_map.winfo_exists() == 1, "章节迷你地图已创建")
+        chk(len(reader._mini_spans) == len(small_doc.chapters),
+            "迷你地图按章生成刻度")
+        reader.toggle_immersive()
+        app.update()
+        chk(reader._immersive, "可进入沉浸模式")
+        chk(not reader.left_panel.winfo_ismapped(), "沉浸模式隐藏左侧书架")
+        chk(not reader.right_panel.winfo_ismapped(), "沉浸模式隐藏右侧面板")
+        chk(not app.sidebar.winfo_ismapped(), "沉浸模式隐藏全局侧栏")
+        reader.toggle_immersive()
+        app.update()
+        chk(not reader._immersive, "可退出沉浸模式")
+        chk(reader.left_panel.winfo_ismapped(), "退出沉浸恢复左侧书架")
+        chk(app.sidebar.winfo_ismapped(), "退出沉浸恢复全局侧栏")
+
+        reader.layout_var.set("dual")
+        reader._layout_changed()
+        app.update()
+        app.geometry("1280x760")
+        app.update()
+        reader._apply_columns()
+        chk(reader._auto_hidden_right, "双页窄窗自动收起右栏")
+        app.geometry("1440x860")
+        app.update()
+        reader._apply_columns()
+        chk(not reader._auto_hidden_right, "双页宽窗恢复右栏")
+
+        reader._session_start = time.time() - 65
+        reader._session_pages = 3
+        reader._flush_reading_stats()
+        st = svc.reading_stats("stat-key")
+        chk(float(st.get("seconds") or 0) >= 60, "阅读时长写入统计文件")
+        chk(int(st.get("pages") or 0) >= 3, "翻页数写入统计文件")
+
         chk(not errors, f"Tk 回调无异常（{errors}）")
     finally:
         if app is not None:
@@ -308,6 +362,7 @@ def main():
                 pass
         ui_mod.PREFS_PATH = old_prefs
         svc.book_meta, svc.save_progress = old_meta, old_save
+        reader_mod.STATS_PATH = old_stats
 
     print(f"结果：{PASS} 通过 / {FAIL} 失败")
     return 1 if FAIL else 0
