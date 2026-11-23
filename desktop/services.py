@@ -21,6 +21,7 @@ from kindle import (audiobook as audio_mod, calibre as cal_mod, classics as cls_
                     paths as paths_mod, reader as reader_mod, tts as tts_mod,
                     vocab as vocab_mod, zhconv_file as zcf_mod)
 
+from . import manual_books as manual_mod
 from . import store as store_mod
 from .epubdoc import EpubDocument
 
@@ -142,17 +143,75 @@ def status(force: bool = False) -> dict:
 # 阅读器
 # ---------------------------------------------------------------------------
 def shelf(force: bool = False) -> list[dict]:
-    """书架列表走快照缓存；书库变更时由写操作显式失效。"""
-    return store_mod.shelf_store().get(force=force)
+    """书架列表走快照缓存；再并入从界面录入的书目。
+
+    界面录入的书不会写进扫描目录约定之外的地方 —— 有文件的复制进 inbox，
+    没文件的只留书目记录。两者都在这里合并，页面拿到的是同一份视图。
+    """
+    scanned = store_mod.shelf_store().get(force=force)
+    return manual_mod.merge(scanned)
 
 
 def invalidate_shelf() -> None:
     store_mod.shelf_store().invalidate()
 
 
+def add_manual_book(info: dict) -> dict:
+    """从产品界面直接录入一本书，立即落盘并让书架可见。
+
+    ``info`` 可含：title（必填）、author、format、note、file_path（可选）。
+    传了 file_path 就复制进 inbox 并建立可阅读的关联；没传则先建书目。
+    """
+    title = str(info.get("title") or "").strip()[:120]
+    if not title:
+        raise ValueError("请填写书名")
+    author = str(info.get("author") or "").strip()[:120]
+    fmt = str(info.get("format") or "epub").lower().lstrip(".")
+    if fmt not in ("epub", "txt", "mobi", "azw", "azw3", "prc"):
+        fmt = "epub"
+    note = str(info.get("note") or "").strip()[:300]
+    src = str(info.get("file_path") or "").strip()
+
+    file_key = ""
+    if src:
+        if not os.path.isfile(src):
+            raise ValueError("所选文件不存在，请重新选择")
+        ensure_dirs()
+        from kindle.epub import safe_filename
+        suffix = os.path.splitext(src)[1].lower() or ("." + fmt)
+        target = os.path.join(
+            INBOX_DIR, f"{safe_filename(title, 48)}-{int(time.time() * 1000) % 100000}{suffix}")
+        shutil.copy2(src, target)
+        file_key = reader_mod.key_for(target)
+
+    key = file_key or manual_mod.new_key(title, author)
+    record = {
+        "key": key,
+        "file_key": file_key,
+        "title": title,
+        "author": author,
+        "format": fmt,
+        "note": note,
+        "source": "界面录入",
+        "created": time.time(),
+    }
+    manual_mod.add(record)
+    invalidate_shelf()
+    return record
+
+
+def remove_manual_book(key: str) -> None:
+    """删除界面录入的书目记录（不动已复制进 inbox 的文件）。"""
+    records = [r for r in manual_mod.load() if r.get("key") != key]
+    manual_mod.save(records)
+    invalidate_shelf()
+
+
 def book_meta(key: str) -> dict:
     path = reader_mod.resolve_path(key)
     if not path:
+        if manual_mod.find(key):
+            raise ValueError("这本书只有书目信息，请先补充正文文件")
         raise ValueError("没找到这本书（可能已移走，请先刷新书架）")
     m = reader_mod.meta(path)
     ext = os.path.splitext(path)[1].lower()
@@ -174,6 +233,9 @@ def book_document(key: str) -> EpubDocument:
     """打开书并解析成桌面排版用的文档；TXT/MOBI 自动走原有转换链。"""
     path = reader_mod.resolve_path(key)
     if not path:
+        rec = manual_mod.find(key)
+        if rec:
+            raise ValueError("这本书只录入了书目信息，还没有正文文件。请点「添加书籍」补充 EPUB/TXT 文件。")
         raise ValueError("没找到这本书（可能已移走，请先刷新书架）")
     ready = reader_mod.ensure_readable(path)
     if not ready.get("ok"):

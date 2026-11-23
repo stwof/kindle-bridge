@@ -28,6 +28,7 @@ from desktop import logs
 from desktop import services as svc
 from desktop import theme
 from desktop.epubdoc import Chapter
+from desktop.ui.addbook import AddBookDialog
 from desktop.ui.base import Section
 from desktop.ui.components import (clear_tree, fit_columns, log, make_text,
                                    make_tree, set_tree)
@@ -165,15 +166,11 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         left.grid_rowconfigure(2, weight=1)
         sf = tk.Frame(left, bg=theme.CARD)
         sf.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 4))
-        self.shelf_q = ttk.Entry(sf, width=12)
-        self.shelf_q.pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self.shelf_q.bind("<KeyRelease>", lambda e: self._filter_shelf())
-        # 添加入口：读书界面可直接把 EPUB/MOBI 加进书架，无需跳到投递页。
-        # 用紧凑的 "+" 按钮 + ToolTip，避免在 230px 侧栏里挤占搜索框。
-        # 风格与工具栏统一为 secondary outline：此前 "+" 是绿色 success、
-        # "↻" 是 Ghost，和整条栏的描边按钮割裂（视觉一致性问题）。
+        # 添加入口：读书界面可直接录入书籍信息，无需跳到别的页面或目录。
+        # 风格与工具栏统一为 secondary outline；先 pack 右侧按钮再 pack 会
+        # expand 的搜索框，否则搜索框先把空间吃光，把 "+" 挤到可视区外。
         self._add_btn = theme.button(
-            sf, "+", self.import_books,
+            sf, "+", self.open_add_book,
             bootstyle="secondary outline", width=3)
         self._add_btn.pack(side="right", padx=(theme.SPACE["xs"], 0))
         if ToolTip is not None:
@@ -184,6 +181,9 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         self._refresh_btn.pack(side="right", padx=theme.SPACE["sm"])
         if ToolTip is not None:
             ToolTip(self._refresh_btn, text=i18n.t("reader.refresh_tip"))
+        self.shelf_q = ttk.Entry(sf, width=12)
+        self.shelf_q.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self.shelf_q.bind("<KeyRelease>", lambda e: self._filter_shelf())
 
         # 视图切换 + 排序：封面为默认视图，列表作为次要视图
         vf = tk.Frame(left, bg=theme.CARD)
@@ -430,14 +430,18 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         menu.add_command(label="加入标注", command=self.annotate_selection)
         menu.add_separator()
         menu.add_command(label="复制", command=self.copy_selection)
-        # 页头右上角：专注模式入口（沉浸时页头隐藏，用 Esc 或悬浮按钮退出）
+        # 页头右上角：添加书籍（明确入口）+ 专注模式
+        self._tb_widgets["add"] = theme.button(
+            self.actions, i18n.t("reader.add"), self.open_add_book,
+            bootstyle="primary")
+        self._tb_widgets["add"].pack(side="right", padx=4)
         self._tb_widgets["immersive"] = theme.button(
             self.actions, i18n.t("reader.immersive"), self.toggle_immersive,
             bootstyle="secondary outline")
         self._tb_widgets["immersive"].pack(side="right", padx=4)
         self._immersive_btn = tk.Button(
             center, text="退出专注  Esc", command=self.toggle_immersive,
-            bg="#0F172A", fg="#FFFFFF", bd=0, relief="flat", padx=10, pady=4,
+            bg=theme.SIDEBAR, fg=theme.WHITE, bd=0, relief="flat", padx=10, pady=4,
             font=theme.font(8), cursor="hand2", activebackground=theme.PRIMARY,
             activeforeground="#FFFFFF")
         self.context_menu = menu

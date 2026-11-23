@@ -90,6 +90,7 @@ PY_TESTS = [
     ("界面缩放(DPI)", ["test-dpi.py"]),
     ("字号按钮", ["test-font-buttons.py"]),
     ("添加书籍", ["test-add-book.py"]),
+    ("界面录入书籍", ["test-addbook-ui.py"]),
     ("日志与异常兜底", ["test-logs.py"]),
     ("任务中心", ["test-tasks.py"]),
     ("状态store与书架缓存", ["test-shelf-cache.py"]),

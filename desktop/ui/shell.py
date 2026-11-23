@@ -368,11 +368,11 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         except Exception:  # noqa: BLE001 - 弹窗失败不应影响业务
             pass
         if not hasattr(self, "_fallback_toast"):
-            self._fallback_toast = tk.Label(self, text="", bg="#0F172A",
+            self._fallback_toast = tk.Label(self, text="", bg=theme.SIDEBAR,
                                             fg=theme.WHITE, font=theme.font(10),
                                             padx=16, pady=9)
         self._fallback_toast.configure(text=message,
-                                       bg=theme.DANGER if error else "#0F172A")
+                                       bg=theme.DANGER if error else theme.SIDEBAR)
         self._fallback_toast.place(relx=0.98, rely=0.96, anchor="se")
         if self._toast_job:
             self.after_cancel(self._toast_job)

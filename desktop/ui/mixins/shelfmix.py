@@ -40,8 +40,23 @@ class ShelfMixin:
         """
         self.load_shelf()
 
+    def open_add_book(self) -> None:
+        """产品化的添加入口：在界面里录入书籍信息，由程序负责保存与展示。"""
+        from desktop.ui.addbook import AddBookDialog
+        if getattr(self, "_add_dialog", None) is not None:
+            try:
+                if self._add_dialog.winfo_exists():
+                    self._add_dialog.lift()
+                    return
+            except Exception:  # noqa: BLE001
+                pass
+        self._add_dialog = AddBookDialog(self.app)
+
     def import_books(self) -> None:
-        """从读书界面直接添加书籍：选文件 → 复制进收书目录 → 刷新书架展示。"""
+        """兼容旧入口：选文件 → 复制进收书目录 → 刷新书架展示。
+
+        产品界面默认走 open_add_book() 的表单；这里保留给脚本/旧测试调用。
+        """
         paths = filedialog.askopenfilenames(
             title=i18n.t("reader.import.title"),
             filetypes=[(i18n.t("reader.import.type"),

@@ -25,6 +25,7 @@ from desktop import i18n
 from desktop import services as svc
 from desktop import theme
 from desktop.epubdoc import Chapter
+from desktop.ui.addbook import AddBookDialog
 from desktop.ui.base import Section
 from desktop.ui.components import (Dialog, clear_tree, fit_columns, form_row,
                                    heading, log, make_text, make_tree, set_tree,
@@ -36,7 +37,13 @@ from desktop.ui.utils import _fmt_size
 class LibrarySection(Section):
     key, title, subtitle = "library", "书库", "DEVICE LIBRARY"
 
+    def open_add_book(self) -> None:
+        """从书库页也能用同一表单录入书籍。"""
+        AddBookDialog(self.app)
+
     def build(self) -> None:
+        ttk.Button(self.actions, text=i18n.t("reader.add"), style="Primary.TButton",
+                   command=self.open_add_book).pack(side="right", padx=4)
         ttk.Button(self.actions, text=i18n.t("btn.refresh_library"), style="Ghost.TButton",
                    command=self.refresh).pack(side="right", padx=4)
         ttk.Button(self.actions, text=i18n.t("btn.open_export"), style="TButton",

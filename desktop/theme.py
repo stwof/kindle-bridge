@@ -26,25 +26,29 @@ except ImportError:  # pragma: no cover - 仅降级路径
     _BootstrapStyle = None
 
 # ---------------------------------------------------------------------------
-# 色板：深海军蓝导航 + 冷灰工作区 + 白色卡片 + 蓝色主操作
+# 色板：深石墨导航 + 暖灰工作区 + 纯白卡片 + 靛蓝主操作。
+# 相比早期的高饱和蓝，这套更克制、层次更清楚，长时间使用不刺眼。
 # ---------------------------------------------------------------------------
-BG = "#F4F6FA"
-SIDEBAR = "#0B1220"
-SIDEBAR_HOVER = "#152439"
-SIDEBAR_ACTIVE = "#1C3557"
-SIDEBAR_LINE = "#1E293B"
+BG = "#F7F8FC"
+SIDEBAR = "#101827"
+SIDEBAR_HOVER = "#1E293B"
+SIDEBAR_ACTIVE = "#312E81"
+SIDEBAR_LINE = "#25304A"
 CARD = "#FFFFFF"
-BORDER = "#E5E9F0"
-TEXT = "#111827"
-MUTED = "#6B7280"
-PRIMARY = "#2563EB"
-PRIMARY_HOVER = "#1D4ED8"
-ACCENT = "#0EA5E9"
+BORDER = "#E7EAF3"
+TEXT = "#0F172A"
+MUTED = "#64748B"
+PRIMARY = "#4F46E5"
+PRIMARY_HOVER = "#4338CA"
+ACCENT = "#06B6D4"
 SUCCESS = "#059669"
 WARNING = "#D97706"
 DANGER = "#DC2626"
 WHITE = "#FFFFFF"
-STRIPE = "#F8FAFC"
+STRIPE = "#FAFBFE"
+# 由主色派生的浅底，集中在这里避免页面里散落硬编码色值
+SOFT_PRIMARY = "#EEF2FF"
+SOFT_PRIMARY_TEXT = "#3730A3"
 
 # ---------------------------------------------------------------------------
 # 字体系统：UI 用无衬线，中文优先微软雅黑；阅读器可按书切换字体族
@@ -83,8 +87,8 @@ WEIGHT = {"regular": "normal", "medium": "normal", "bold": "bold"}
 
 READER_THEMES = {
     "light": {"bg": "#FFFFFF", "fg": "#1E293B", "heading": "#0F172A",
-              "muted": "#64748B", "sel": "#BFDBFE", "line": "#E2E8F0",
-              "panel": "#FFFFFF", "border": "#E5E9F0"},
+              "muted": "#64748B", "sel": "#E0E7FF", "line": "#E7EAF3",
+              "panel": "#FFFFFF", "border": "#E7EAF3"},
     "sepia": {"bg": "#F7F1E3", "fg": "#3F3426", "heading": "#2C2418",
               "muted": "#8A7A62", "sel": "#E6D3A6", "line": "#E4D9BE",
               "panel": "#FBF6EA", "border": "#E4D9BE"},
@@ -271,7 +275,7 @@ def setup(root: tk.Tk) -> None:
                     font=font(SIZE["2xs"]))
     style.configure("Eyebrow.TLabel", background=BG, foreground=PRIMARY,
                     font=font(SIZE["2xs"], True))
-    style.configure("Chip.TLabel", background="#DBEAFE", foreground=PRIMARY,
+    style.configure("Chip.TLabel", background=SOFT_PRIMARY, foreground=SOFT_PRIMARY_TEXT,
                     font=font(SIZE["xs"], True), padding=(9, 3))
     style.configure("Ok.TLabel", background="#D1FAE5", foreground=SUCCESS,
                     font=font(SIZE["xs"], True), padding=(9, 3))
@@ -320,8 +324,8 @@ def setup(root: tk.Tk) -> None:
                     rowheight=34, borderwidth=0, font=font(SIZE["sm"]))
     style.configure("Treeview.Heading", background="#F8FAFC", foreground=MUTED,
                     font=font(SIZE["xs"], True), borderwidth=0, padding=(9, 8))
-    style.map("Treeview", background=[("selected", "#DBEAFE")],
-              foreground=[("selected", "#1E40AF")])
+    style.map("Treeview", background=[("selected", SOFT_PRIMARY)],
+              foreground=[("selected", SOFT_PRIMARY_TEXT)])
     style.configure("Vertical.TScrollbar", background="#DDE3EC", troughcolor=BG,
                     borderwidth=0, arrowcolor=MUTED, borderradius=RADIUS["sm"])
     style.configure("Horizontal.TScrollbar", background="#DDE3EC", troughcolor=BG,

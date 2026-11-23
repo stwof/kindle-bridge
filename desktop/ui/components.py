@@ -32,6 +32,8 @@ class Dialog(tk.Toplevel):
         self.resizable(resizable, resizable)
         self.geometry(f"{width}x{height}")
         self.minsize(min_width, min_height)
+        # 顶部一道主色细线：给弹窗明确的品牌层次，不靠加粗边框显得笨重
+        tk.Frame(self, bg=theme.PRIMARY, height=3).pack(fill="x")
         self._center_on(master, width, height)
 
     def _center_on(self, master, width: int, height: int) -> None:
