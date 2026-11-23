@@ -57,6 +57,9 @@ a = Analysis(
         "librosa", "soundfile", "numba", "llvmlite", "scipy",
         "transformers", "tokenizers", "huggingface_hub",
         "coqpit", "encodec", "spacy", "nltk",
+        # 排版引擎 PoC 的依赖，生产代码不 import；显式排除避免开发 venv
+        # 装了它后被打进包（PoC 已结案为 stay，永远不会进入生产路径）
+        "PySide6", "shiboken6",
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
