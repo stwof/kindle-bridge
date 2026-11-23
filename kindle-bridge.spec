@@ -44,9 +44,19 @@ a = Analysis(
     runtime_hooks=[],
     excludes=[
         # 桌面界面依赖 tkinter 与 Pillow（ttkbootstrap 主题绘制），必须保留；
-        # 其余用不上的别让 exe 白胖
+        # 其余用不上的别让 exe 白胖。
+        #
+        # P1 打包实测：开发 venv 里为「朗读」装了 Coqui TTS + PyTorch 全套，
+        # PyInstaller 会顺着 kindle/tts.py 的延迟 import 把整条链拖进包，
+        # 单文件从 ~15MB 暴涨到 430MB。朗读本就是可选功能（requirements-tts.txt，
+        # 需用户自备模型），设计上不随 exe 发布 —— 显式排除，保证
+        # 「构建产物只取决于 spec，不取决于开发者本机装了什么」。
         "matplotlib", "numpy", "pytest", "setuptools",
         "pip", "wheel", "sqlite3.test",
+        "TTS", "torch", "torchaudio", "torchvision",
+        "librosa", "soundfile", "numba", "llvmlite", "scipy",
+        "transformers", "tokenizers", "huggingface_hub",
+        "coqpit", "encodec", "spacy", "nltk",
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,

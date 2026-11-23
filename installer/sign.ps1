@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   给 Kindle Bridge 的主程序与安装包做 Authenticode 签名。
 
@@ -64,7 +64,7 @@ foreach ($file in $targets) {
     } else {
         $signArgs += @("/n", $Subject)
     }
-    $args += $file.FullName
+    $signArgs += $file.FullName
 
     Write-Host "签名：$($file.Name)"
     & $signTool @signArgs
