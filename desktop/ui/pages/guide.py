@@ -76,6 +76,8 @@ class GuideSection(Section):
                    command=self._open_plugins).pack(side="right", padx=8)
         ttk.Button(bar, text="局域网同步", style="Ghost.TButton",
                    command=self._open_lansync).pack(side="right", padx=8)
+        ttk.Button(bar, text="界面缩放", style="Ghost.TButton",
+                   command=self._open_scale).pack(side="right", padx=8)
         ttk.Button(bar, text="打开数据目录", style="Ghost.TButton",
                    command=lambda: svc.open_path(svc.DATA_DIR)).pack(side="right", padx=8)
 
@@ -233,6 +235,48 @@ class GuideSection(Section):
         ttk.Button(ops2, text="关闭", style="Ghost.TButton",
                    command=win.destroy).pack(side="right")
         refresh()
+
+    def _open_scale(self) -> None:
+        """界面缩放弹窗：默认 100%，可选跟随系统 DPI 或 90%~150%。
+
+        tk 字体以点为单位，缩放值改动后需重启程序才对全部已建控件生效，
+        因此这里明确提示，不做半途重排（避免字体/几何不一致）。
+        """
+        from desktop import theme as theme_mod
+
+        win = Dialog(self.app, "界面缩放", 460, 240,
+                     min_width=400, min_height=210, resizable=False)
+        current = self.app.prefs.get("ui_scale", 1.0)
+        labels = ["100%（默认）", "跟随系统 DPI", "90%", "110%", "125%", "150%"]
+        values = [1.0, "auto", 0.9, 1.1, 1.25, 1.5]
+        selected = "跟随系统 DPI" if current == "auto" else \
+            (f"{int(float(current) * 100)}%" if current != 1.0 else labels[0])
+        if selected not in labels:
+            selected = labels[0]
+        choice = tk.StringVar(value=selected)
+
+        win.note("放大或缩小整个界面的文字与控件。默认 100% 在各类屏幕上布局一致；\n"
+                 "高 DPI / 4K 屏可选「跟随系统 DPI」。改动后重启程序生效。",
+                 pady=(14, 10))
+        row = win.body(pady=(0, 8))
+        ttk.Combobox(row, textvariable=choice, values=labels,
+                     state="readonly", width=18).pack(side="left", padx=(0, 10))
+        tip = tk.StringVar(value=f"当前生效：{self.app.ui_scale}")
+        tk.Label(row, textvariable=tip, bg=theme.BG, fg=theme.MUTED,
+                 font=theme.font(9)).pack(side="left")
+
+        def save() -> None:
+            idx = labels.index(choice.get())
+            self.app.save_pref("ui_scale", values[idx])
+            effect = theme_mod.apply_scale(self.app, values[idx])
+            tip.set(f"已保存，重启后生效（预览 {effect}）")
+            self.app.after(400, win.destroy)
+
+        bar = win.actions()
+        ttk.Button(bar, text="保存", style="Primary.TButton",
+                   command=save).pack(side="right")
+        ttk.Button(bar, text="取消", style="Ghost.TButton",
+                   command=win.destroy).pack(side="right", padx=8)
 
 
 # ---------------------------------------------------------------------------

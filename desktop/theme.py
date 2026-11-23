@@ -179,6 +179,44 @@ def is_cjk(text: str) -> bool:
     return bool(_CJK_RE.search(text or ""))
 
 
+# 界面缩放：默认 1.0 与既有视觉基线一致；用户可显式设 0.9~1.5，或用 "auto"
+# 跟随系统 DPI。tk 的字体以「点」为单位，改 scaling 后所有按 font() 构造的
+# 字号会自动等比缩放，不需要重建样式表。
+SCALE_MIN = 0.9
+SCALE_MAX = 1.5
+SCALE_DEFAULT = 1.0
+
+
+def apply_scale(root: tk.Tk, value) -> float:
+    """设置 tk 缩放并返回实际生效值。
+
+    value 可以是 ``"auto"``（跟随系统 DPI，clamp 到合理区间）、数字，
+    或 None/非法值（回退到 1.0）。默认 1.0 保证既有的视觉回归基线不变。
+    """
+    scale = SCALE_DEFAULT
+    if isinstance(value, str):
+        if value.strip().lower() == "auto":
+            try:
+                detected = float(root.tk.call("tk", "scaling"))
+                if detected > 0:
+                    scale = detected
+            except (tk.TclError, ValueError):  # pragma: no cover
+                pass
+        else:
+            try:
+                scale = float(value)
+            except ValueError:
+                scale = SCALE_DEFAULT
+    elif isinstance(value, (int, float)):
+        scale = float(value)
+    scale = max(SCALE_MIN, min(SCALE_MAX, scale))
+    try:
+        root.tk.call("tk", "scaling", scale)
+    except tk.TclError:  # pragma: no cover
+        pass
+    return round(scale, 3)
+
+
 def setup(root: tk.Tk) -> None:
     """在 ttkbootstrap 主题之上注册项目语义样式。"""
     if _BootstrapStyle is not None:
@@ -203,9 +241,10 @@ def setup(root: tk.Tk) -> None:
 
     root.configure(bg=BG)
     root.kb_style = style
-    # 高 DPI 下让 Tk 自动缩放，字体层级保持相对稳定
+    # 默认固定 1.0 保证各 DPI 下布局与视觉基线一致；用户偏好在 shell 读取
+    # prefs 后通过 apply_scale() 覆盖（auto / 0.9~1.5）。
     try:
-        root.tk.call("tk", "scaling", 1.0)
+        root.tk.call("tk", "scaling", SCALE_DEFAULT)
     except tk.TclError:  # pragma: no cover
         pass
 

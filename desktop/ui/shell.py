@@ -72,6 +72,9 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self.plugin_report = plugins_mod.bootstrap()
 
         self.prefs = _load_prefs()
+        # 界面缩放：默认 1.0（视觉基线），用户可在设置里选 auto 或 0.9~1.5。
+        # 必须在控件构建前应用，tk 字体以点为单位会随 scaling 等比缩放。
+        self.ui_scale = theme.apply_scale(self, self.prefs.get("ui_scale", 1.0))
         i18n.set_lang(self.prefs.get("ui_lang", "zh"))
         self.sections: dict[str, Section] = {}
         self.current_key = ""
