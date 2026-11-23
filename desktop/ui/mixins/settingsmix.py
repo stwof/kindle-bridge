@@ -82,6 +82,10 @@ class SettingsMixin:
                   variable=self.size_var, command=apply).pack(side="left")
         tk.Label(r, textvariable=self.size_var, bg=theme.CARD, fg=theme.TEXT,
                  font=theme.font(theme.SIZE["xs"]), width=3).pack(side="left")
+        # 拖动走 Scale 的 command；程序化改值（工具栏 A+/A- 同步、脚本设值）
+        # 不会触发 command，必须补 trace，否则字号「明明改了却没重排」。
+        # _apply_reading_prefs 自身会取消旧 job，重复触发只会提交一次。
+        self.size_var.trace_add("write", apply)
 
         r = row("字重")
         ttk.Combobox(r, textvariable=self.weight_var, state="readonly", width=19,

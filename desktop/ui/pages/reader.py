@@ -138,14 +138,16 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         self._tb_widgets["settings"].pack(side="right", padx=gap)
         # 字号按钮：− 在左、＋ 在右（符合从左到右的阅读顺序），统一 bootstyle
         # 与间距；用 A-/A+ 而非全角符号，避免部分字体把 "＋" 渲染成方块。
-        self._tb_widgets["font_down"] = theme.button(
-            bar, "A-", self.font_down,
-            bootstyle="secondary outline", width=3)
-        self._tb_widgets["font_down"].pack(side="right", padx=gap)
+        # pack(side="right") 是「先放者靠右」，所以要先 pack A+ 再 pack A-，
+        # 屏幕上才会呈现 A-、A+ 的顺序（此前正好相反，被当成布局异常）。
         self._tb_widgets["font_up"] = theme.button(
             bar, "A+", self.font_up,
             bootstyle="secondary outline", width=3)
         self._tb_widgets["font_up"].pack(side="right", padx=gap)
+        self._tb_widgets["font_down"] = theme.button(
+            bar, "A-", self.font_down,
+            bootstyle="secondary outline", width=3)
+        self._tb_widgets["font_down"].pack(side="right", padx=gap)
         if ToolTip is not None:
             ToolTip(self._tb_widgets["font_down"],
                     text=i18n.t("reader.font_down_tip"))
@@ -168,15 +170,18 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         self.shelf_q.bind("<KeyRelease>", lambda e: self._filter_shelf())
         # 添加入口：读书界面可直接把 EPUB/MOBI 加进书架，无需跳到投递页。
         # 用紧凑的 "+" 按钮 + ToolTip，避免在 230px 侧栏里挤占搜索框。
+        # 风格与工具栏统一为 secondary outline：此前 "+" 是绿色 success、
+        # "↻" 是 Ghost，和整条栏的描边按钮割裂（视觉一致性问题）。
         self._add_btn = theme.button(
-            sf, "+", self.import_books, bootstyle="success outline", width=3)
-        self._add_btn.pack(side="right", padx=(2, 0))
+            sf, "+", self.import_books,
+            bootstyle="secondary outline", width=3)
+        self._add_btn.pack(side="right", padx=(theme.SPACE["xs"], 0))
         if ToolTip is not None:
             ToolTip(self._add_btn, text=i18n.t("reader.add_tip"))
-        self._refresh_btn = ttk.Button(
-            sf, text="↻", style="Ghost.TButton", width=3,
-            command=self.refresh_shelf)
-        self._refresh_btn.pack(side="right", padx=(theme.SPACE["xs"], 0))
+        self._refresh_btn = theme.button(
+            sf, "↻", self.refresh_shelf,
+            bootstyle="secondary outline", width=3)
+        self._refresh_btn.pack(side="right", padx=theme.SPACE["sm"])
         if ToolTip is not None:
             ToolTip(self._refresh_btn, text=i18n.t("reader.refresh_tip"))
 

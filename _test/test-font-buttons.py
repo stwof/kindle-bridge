@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -104,6 +105,18 @@ def main() -> int:
             w = reader._tb_widgets.get(key)
             chk(w is not None and w.winfo_manager() != "",
                 f"工具栏 {key} 按钮已布局")
+        # side="right" 是先放者靠右：A+ 必须先 pack，屏幕上才是 A-、A+
+        bar = reader._tb_widgets["font_up"].master
+        slaves = bar.pack_slaves()
+        chk(slaves.index(reader._tb_widgets["font_up"])
+            < slaves.index(reader._tb_widgets["font_down"]),
+            "字号按钮视觉顺序为 A- 在左、A+ 在右")
+
+        # 风格一致性：书架的添加/刷新与工具栏同为 secondary outline
+        for key in ("_add_btn", "_refresh_btn"):
+            style = str(getattr(reader, key).cget("style"))
+            chk("secondary" in style and "Outline" in style,
+                f"{key} 风格与工具栏统一（{style}）")
 
         # 打开过设置面板后，工具栏按钮与滑块同步仍正确
         reader.open_settings()
@@ -113,6 +126,16 @@ def main() -> int:
         app.update()
         chk(reader.size_var.get() == min(28, before + 1),
             "设置面板已开：工具栏 + 同步到滑块")
+        # 滑块被程序化改值（脚本/外部同步）时也要提交，不能只靠拖动 command
+        reader.size_var.set(22)
+        for _ in range(20):
+            time.sleep(0.05)
+            app.update()
+            if reader.font_size == 22:
+                break
+        chk(reader.font_size == 22, "滑块改值触发字号重排")
+        chk(" 22 " in f" {reader.reader_text.cget('font')} ",
+            "滑块改值后正文字号同步为 22")
         reader._close_settings()
         app.update()
 
