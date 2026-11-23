@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""跨页面复用的界面组件：表格、文本、列宽自适应。"""
+"""跨页面复用的界面组件：表格、文本、弹窗、表单行、按钮栏。
+
+约定：这些组件只负责「统一的骨架与视觉」，不碰业务数据；页面仍用 declarative
+的方式往里塞控件。新增组件时优先复用 theme 的语义色与字号 token，
+避免页面里再出现散落的 ``tk.Label(..., bg=theme.BG, font=theme.font(9))``。
+"""
 from __future__ import annotations
 
 import tkinter as tk
@@ -7,6 +12,99 @@ import tkinter.font as tkfont
 from tkinter import ttk
 
 from desktop import theme
+
+
+class Dialog(tk.Toplevel):
+    """标准模态弹窗骨架：标题、尺寸、居中、跟随主窗、统一底色。
+
+    页面只需 ``body = dialog.body()`` 拿到内容区、``dialog.actions()`` 拿到底部
+    按钮栏，不必每次重复 transient/configure/geometry 那几行。不会自动 grab_set
+    （部分弹窗需要保持主窗可交互，如查词浮层），由调用方按需决定。
+    """
+
+    def __init__(self, master, title: str, width=560, height=420, *,
+                 min_width=420, min_height=300, bg: str | None = None,
+                 resizable: bool = True, **kw) -> None:
+        super().__init__(master, **kw)
+        self.title(title)
+        self.configure(bg=bg or theme.BG)
+        self.transient(master)
+        self.resizable(resizable, resizable)
+        self.geometry(f"{width}x{height}")
+        self.minsize(min_width, min_height)
+        self._center_on(master, width, height)
+
+    def _center_on(self, master, width: int, height: int) -> None:
+        """在主窗中央偏上一点出现，避免落在屏幕外（多屏/小屏常见）。"""
+        try:
+            master.update_idletasks()
+            mx = master.winfo_x() + master.winfo_width() // 2
+            my = master.winfo_y() + master.winfo_height() // 2
+            x = max(0, mx - width // 2)
+            y = max(0, my - height // 2)
+            self.geometry(f"+{x}+{y}")
+        except Exception:  # noqa: BLE001 - 无显示环境时保持默认位置
+            pass
+
+    def body(self, **kw) -> tk.Frame:
+        """内容区：占满剩余空间。"""
+        box = tk.Frame(self, bg=kw.pop("bg", theme.BG))
+        box.pack(fill="both", expand=True, padx=kw.pop("padx", 16),
+                 pady=kw.pop("pady", (12, 8)))
+        return box
+
+    def note(self, text: str, *, padx=16, pady=(12, 8)) -> tk.Label:
+        """弹窗顶部的灰色说明文字（自动换行）。"""
+        lbl = tk.Label(self, text=text, bg=theme.BG, fg=theme.MUTED,
+                       font=theme.font(9), justify="left", wraplength=520)
+        lbl.pack(fill="x", padx=padx, pady=pady)
+        return lbl
+
+    def actions(self, *, padx=16, pady=(0, 16)) -> tk.Frame:
+        """底部按钮栏：左对齐主操作、右对齐关闭（调用方自行 pack 按钮）。"""
+        bar = tk.Frame(self, bg=theme.BG)
+        bar.pack(fill="x", padx=padx, pady=pady)
+        return bar
+
+
+def heading(parent, text: str, *, size: int | None = None, bold: bool = True,
+            bg: str | None = None, fg: str | None = None, **kw) -> tk.Label:
+    """统一标题标签，替代页面里重复的字号/颜色组合。"""
+    return tk.Label(parent, text=text, bg=bg or theme.CARD, fg=fg or theme.TEXT,
+                    font=theme.font(size or theme.SIZE["lg"], bold), **kw)
+
+
+def note(parent, text: str, *, wraplength: int = 520,
+         bg: str | None = None, **kw) -> tk.Label:
+    """统一的次要说明文字。"""
+    return tk.Label(parent, text=text, bg=bg or theme.BG, fg=theme.MUTED,
+                    font=theme.font(9), justify="left", wraplength=wraplength, **kw)
+
+
+def form_row(parent, label: str, control_factory, *, width: int = 96,
+             bg: str | None = None) -> tuple[tk.Frame, tk.Widget]:
+    """一行「标签 + 控件」：control_factory(parent) 返回要放进来的控件。"""
+    bg = bg or theme.BG
+    row = tk.Frame(parent, bg=bg)
+    tk.Label(row, text=label, bg=bg, fg=theme.TEXT,
+             font=theme.font(theme.SIZE["sm"]), width=width // 8,
+             anchor="w").pack(side="left")
+    control = control_factory(row)
+    control.pack(side="left", fill="x", expand=True, padx=(6, 0))
+    return row, control
+
+
+def toolbar(parent, *, bg: str | None = None) -> tk.Frame:
+    """统一工具栏容器：页面用 pack(side=left/right) 往里放按钮。"""
+    return tk.Frame(parent, bg=bg or theme.BG)
+
+
+def status_label(parent, textvariable, *, size: int | None = None,
+                 bg: str | None = None, **kw) -> tk.Label:
+    """统一状态文字（强调色、可绑定 StringVar 实时刷新）。"""
+    return tk.Label(parent, textvariable=textvariable, bg=bg or theme.BG,
+                    fg=theme.TEXT, font=theme.font(size or theme.SIZE["lg"], True),
+                    justify="left", **kw)
 
 
 def make_tree(parent, columns: list[str], widths: list[int], selectmode="extended",

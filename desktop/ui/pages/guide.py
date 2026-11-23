@@ -26,8 +26,8 @@ from desktop import services as svc
 from desktop import theme
 from desktop.epubdoc import Chapter
 from desktop.ui.base import Section
-from desktop.ui.components import (clear_tree, fit_columns, log, make_text,
-                                   make_tree, set_tree)
+from desktop.ui.components import (Dialog, clear_tree, fit_columns, log,
+                                   make_text, make_tree, note, set_tree)
 from desktop.ui.media import play_wav
 from desktop.ui.utils import _fmt_size
 
@@ -92,19 +92,9 @@ class GuideSection(Section):
 
     def _open_plugins(self) -> None:
         """插件管理弹窗：内置能力 + 用户插件；内置项只读。"""
-        win = tk.Toplevel(self.app)
-        win.title("插件管理")
-        win.geometry("680x440")
-        win.minsize(520, 320)
-        win.transient(self.app)
-        try:
-            win.configure(bg=theme.BG)
-        except Exception:                                  # noqa: BLE001
-            pass
-
-        tk.Label(win, text="插件目录：bookshelf/plugins/<id>/manifest.json · 改动需重启生效",
-                 bg=theme.BG, fg=theme.MUTED, font=theme.font(9)).pack(
-                     fill="x", padx=16, pady=(14, 6))
+        win = Dialog(self.app, "插件管理", 680, 440, min_width=520, min_height=320)
+        win.note("插件目录：bookshelf/plugins/<id>/manifest.json · 改动需重启生效",
+                 pady=(14, 6))
         box, tv = make_tree(
             win, ["名称", "扩展点", "版本", "状态", "说明"],
             [170, 92, 56, 62, 250], selectmode="browse", height=12)
@@ -132,8 +122,7 @@ class GuideSection(Section):
             else:
                 messagebox.showerror("保存失败", "无法写入插件状态文件。", parent=win)
 
-        bar = tk.Frame(win, bg=theme.BG)
-        bar.pack(fill="x", padx=16, pady=(0, 16))
+        bar = win.actions()
         ttk.Button(bar, text="启用", command=lambda: toggle(True)).pack(side="left")
         ttk.Button(bar, text="停用", command=lambda: toggle(False)).pack(side="left", padx=8)
         ttk.Button(bar, text="打开插件目录", style="Ghost.TButton",
@@ -144,21 +133,10 @@ class GuideSection(Section):
 
     def _open_lansync(self) -> None:
         """局域网同步弹窗：默认关闭，用户主动开启才监听端口。"""
-        win = tk.Toplevel(self.app)
-        win.title("局域网进度同步")
-        win.geometry("560x430")
-        win.minsize(460, 360)
-        win.transient(self.app)
-        try:
-            win.configure(bg=theme.BG)
-        except Exception:                                  # noqa: BLE001
-            pass
-
-        tk.Label(win,
-                 text="默认关闭：只有点「开启服务」后才会监听局域网，程序退出即停止。\n"
-                      "另一台设备填入 http://IP:端口 即可同步阅读进度（按更新时间取新）。",
-                 bg=theme.BG, fg=theme.MUTED, font=theme.font(9),
-                 justify="left").pack(fill="x", padx=16, pady=(14, 8))
+        win = Dialog(self.app, "局域网进度同步", 560, 430,
+                     min_width=460, min_height=360)
+        win.note("默认关闭：只有点「开启服务」后才会监听局域网，程序退出即停止。\n"
+                 "另一台设备填入 http://IP:端口 即可同步阅读进度（按更新时间取新）。")
         status = tk.StringVar(value="服务：未开启")
         tk.Label(win, textvariable=status, bg=theme.BG, fg=theme.TEXT,
                  font=theme.font(11, bold=True), justify="left").pack(
@@ -242,14 +220,12 @@ class GuideSection(Section):
             except Exception as ex:                        # noqa: BLE001
                 out.set(f"同步失败：{ex}")
 
-        ops = tk.Frame(win, bg=theme.BG)
-        ops.pack(fill="x", padx=16, pady=6)
+        ops = win.actions(pady=6)
         ttk.Button(ops, text="开启服务", command=do_start).pack(side="left")
         ttk.Button(ops, text="停止服务", command=do_stop).pack(side="left", padx=8)
         ttk.Button(ops, text="立即同步", command=do_sync).pack(side="left")
 
-        ops2 = tk.Frame(win, bg=theme.BG)
-        ops2.pack(fill="x", padx=16, pady=(0, 14))
+        ops2 = win.actions(pady=(0, 14))
         ttk.Button(ops2, text="发现对端", style="Ghost.TButton",
                    command=do_discover).pack(side="left")
         ttk.Button(ops2, text="测试连接", style="Ghost.TButton",

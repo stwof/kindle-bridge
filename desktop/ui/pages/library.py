@@ -26,8 +26,9 @@ from desktop import services as svc
 from desktop import theme
 from desktop.epubdoc import Chapter
 from desktop.ui.base import Section
-from desktop.ui.components import (clear_tree, fit_columns, log, make_text,
-                                   make_tree, set_tree, toggle_empty)
+from desktop.ui.components import (Dialog, clear_tree, fit_columns, form_row,
+                                   heading, log, make_text, make_tree, set_tree,
+                                   toggle_empty)
 from desktop.ui.media import play_wav
 from desktop.ui.utils import _fmt_size
 
@@ -114,18 +115,16 @@ class LibrarySection(Section):
             return
         wanted = [self.rows[self.tree.index(i)].get("file", "") for i in sel]
         target = tk.StringVar(value="azw3")
-        win = tk.Toplevel(self.app)
-        win.title("批量转换选中书籍")
-        win.configure(bg=theme.BG)
-        win.geometry("420x220")
-        win.transient(self.app)
-        tk.Label(win, text=f"已选 {len(wanted)} 本书", bg=theme.BG,
-                 font=theme.font(13, True)).pack(anchor="w", padx=22, pady=(20, 10))
-        f = tk.Frame(win, bg=theme.BG)
-        f.pack(fill="x", padx=22)
-        tk.Label(f, text="目标格式", bg=theme.BG).pack(side="left")
-        ttk.Combobox(f, textvariable=target, values=["azw3", "mobi", "epub"],
-                     state="readonly", width=12).pack(side="left", padx=10)
+        win = Dialog(self.app, "批量转换选中书籍", 420, 220,
+                     min_width=380, min_height=200)
+        heading(win, f"已选 {len(wanted)} 本书", bg=theme.BG, size=13).pack(
+            anchor="w", padx=22, pady=(20, 10))
+        _row, combo = form_row(
+            win, "目标格式",
+            lambda parent: ttk.Combobox(
+                parent, textvariable=target, values=["azw3", "mobi", "epub"],
+                state="readonly", width=12), width=76)
+        _row.pack(fill="x", padx=22)
 
         def go():
             win.destroy()
