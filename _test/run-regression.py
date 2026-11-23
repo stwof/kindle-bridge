@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import socket
 import subprocess
 import sys
 import time
@@ -34,51 +33,6 @@ def env_for_child() -> dict:
     e["NO_PROXY"] = _LOCAL
     e["no_proxy"] = _LOCAL
     return e
-
-
-def free_port(preferred: int) -> int:
-    for p in (preferred, preferred + 1, preferred + 2, preferred + 3):
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", p))
-                return p
-            except OSError:
-                continue
-    raise RuntimeError("找不到可用端口")
-
-
-class Server:
-    """临时起一个 app.py，用完就关。"""
-
-    def __init__(self, port: int):
-        self.port = port
-        self.p = None
-
-    def __enter__(self):
-        exe = sys.executable
-        self.p = subprocess.Popen(
-            [exe, os.path.join(ROOT, "app.py"), "--port", str(self.port), "--no-browser"],
-            cwd=ROOT, env=env_for_child(),
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(60):
-            time.sleep(0.4)
-            with socket.socket() as s:
-                s.settimeout(0.4)
-                if s.connect_ex(("127.0.0.1", self.port)) == 0:
-                    return self
-        self.__exit__(None, None, None)
-        raise RuntimeError(f"服务在 {self.port} 端口没起来")
-
-    def __exit__(self, *a):
-        if self.p:
-            try:
-                self.p.terminate()
-                self.p.wait(timeout=8)
-            except Exception:                                  # noqa: BLE001
-                try:
-                    self.p.kill()
-                except Exception:                              # noqa: BLE001
-                    pass
 
 
 def run(label: str, cmd: list, cwd: str = ROOT, timeout: int = 600):

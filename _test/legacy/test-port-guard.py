@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
-"""端口占用场景测试（进程内 mock，不起真进程）：
+"""【历史归档】端口占用场景测试 —— 仅针对旧 web 版 app.py。
+
+桌面版（v2.x 起）不监听端口、不启动 HTTP 服务，本测试与桌面版无关。
+保留仅为历史兼容备查，不进入主回归路径。若将来彻底移除 app.py/web/，
+本文件可一并删除。
+
+原用途（进程内 mock，不起真进程）：
   A. 端口被健康的 Kindle 桥占着 -> 打印提示、不开浏览器、正常退出
   B. 端口被无关程序占用 -> 自动换下一个端口
   C. _bridge_alive 判别
@@ -11,7 +17,7 @@ import socket
 import sys
 import threading
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import app                                               # noqa: E402
 
 ok = fail = 0
