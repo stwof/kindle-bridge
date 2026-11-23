@@ -86,6 +86,7 @@ PY_TESTS = [
     ("阅读器增强(搜索/书签)", ["test-search-bookmarks.py"]),
     ("桌面版(内核/界面)", ["test-desktop.py"]),
     ("UI组件库", ["test-components.py"]),
+    ("i18n覆盖", ["test-i18n.py"]),
     ("界面缩放(DPI)", ["test-dpi.py"]),
     ("日志与异常兜底", ["test-logs.py"]),
     ("任务中心", ["test-tasks.py"]),

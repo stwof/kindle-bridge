@@ -72,6 +72,62 @@ CATALOG: dict[str, dict[str, str]] = {
         "task.cancelled": "已取消", "task.interrupted": "已中断",
         "task.no_active": "当前没有运行中的任务",
         "task.cancel_ok": "已请求取消", "task.cancel_noop": "任务已结束，无法取消",
+        # 使用说明页正文与全局设置弹窗
+        "guide.text": (
+            "Kindle Bridge 桌面版完全在本机运行：不启动网页服务、不监听端口、不调用浏览器。\n\n"
+            "阅读器\n"
+            "  · 点左侧「阅读器」→ 从书架选书，TXT / MOBI 会自动转成可排版内容。\n"
+            "  · 支持滚动 / 翻页两种排版、字号与主题切换、目录跳转、全文搜索、书签。\n"
+            "  · 选中文字后右键可查词、朗读、加入标注；Ctrl+F 搜索，Ctrl+D 加书签，左右方向键翻页。\n\n"
+            "投递与转换\n"
+            "  · 在「投递到设备」里导入 EPUB / MOBI 文件，先体检，再选路线整理、转 AZW3 或直投。\n"
+            "  · 「简繁转换」离线处理 EPUB / TXT，可同时把结果放进收书目录。\n\n"
+            "朗读与有声书\n"
+            "  · 本机 TTS 使用 Coqui，首次使用会下载语音模型；「朗读与有声书」里可试听并保存 WAV。\n"
+            "  · 整本书有声书依赖可选的 ebook2audiobook，未安装时会给出安装提示。\n\n"
+            "数据位置\n"
+            "  · 收书：inbox/    导出：export/\n"
+            "  · 阅读进度 / 标注 / 书签：bookshelf/*.json\n"
+            "  · 桌面偏好：bookshelf/desktop-prefs.json\n\n"
+            "插件（可选）\n"
+            "  · 点右上「插件管理」可查看内置的书源 / 格式 / 主题 / 词典能力。\n"
+            "  · 自定义插件放在 bookshelf/plugins/<id>/manifest.json，重启后生效。\n"
+            "  · 插件只提供 JSON 声明，不会执行外部 Python 代码。\n\n"
+            "隐私\n"
+            "  · 除了公版书检索与可选的模型 / 工具安装，其余功能均离线完成。\n"
+            "  · 局域网进度同步默认关闭；开启后只在本地网络临时监听，不连任何云服务。\n"),
+        "guide.btn.check": "检查更新", "guide.btn.plugins": "插件管理",
+        "guide.btn.lansync": "局域网同步", "guide.btn.scale": "界面缩放",
+        "guide.btn.data": "打开数据目录", "guide.btn.close": "关闭",
+        "guide.plugins.title": "插件管理", "guide.plugins.note":
+            "插件目录：bookshelf/plugins/<id>/manifest.json · 改动需重启生效",
+        "guide.plugins.col.name": "名称", "guide.plugins.col.kind": "扩展点",
+        "guide.plugins.col.version": "版本", "guide.plugins.col.state": "状态",
+        "guide.plugins.col.desc": "说明", "guide.plugins.on": "启用",
+        "guide.plugins.off": "停用", "guide.plugins.open": "打开插件目录",
+        "guide.plugins.builtin": "内置能力", "guide.plugins.builtin_tip":
+            "内置项随程序提供，不能停用。", "guide.plugins.save_fail":
+            "无法写入插件状态文件。",
+        "guide.sync.title": "局域网进度同步", "guide.sync.note":
+            "默认关闭：只有点「开启服务」后才会监听局域网，程序退出即停止。\n"
+            "另一台设备填入 http://IP:端口 即可同步阅读进度（按更新时间取新）。",
+        "guide.sync.status_off": "服务：未开启", "guide.sync.status_on": "服务：运行中",
+        "guide.sync.pin": "可选 PIN：", "guide.sync.peer": "对端地址：",
+        "guide.sync.start": "开启服务", "guide.sync.stop": "停止服务",
+        "guide.sync.sync": "立即同步", "guide.sync.discover": "发现对端",
+        "guide.sync.probe": "测试连接", "guide.sync.pin_tag": "PIN 保护",
+        "guide.sync.stopped": "服务已停止，端口已释放。",
+        "guide.sync.discovering": "正在发现同一局域网的设备…",
+        "guide.sync.no_peer": "没发现对端；确认对方已开启服务，或直接填写地址。",
+        "guide.sync.found": "发现：", "guide.sync.bad_url": "地址需以 http:// 开头。",
+        "guide.sync.unknown": "未知设备",
+        "guide.scale.title": "界面缩放", "guide.scale.note":
+            "放大或缩小整个界面的文字与控件。默认 100% 在各类屏幕上布局一致；\n"
+            "高 DPI / 4K 屏可选「跟随系统 DPI」。改动后重启程序生效。",
+        "guide.scale.saved": "已保存，重启后生效（预览 {effect}）",
+        "guide.scale.current": "当前生效：{value}",
+        "guide.scale.default": "100%（默认）", "guide.scale.auto": "跟随系统 DPI",
+        "guide.scale.save": "保存", "guide.scale.cancel": "取消",
     },
     "en": {
         "nav.dashboard": "Overview", "nav.reader": "Reader", "nav.library": "Library",
@@ -129,6 +185,78 @@ CATALOG: dict[str, dict[str, str]] = {
         "task.no_active": "No running tasks",
         "task.cancel_ok": "Cancellation requested",
         "task.cancel_noop": "Task already finished",
+        # Guide page body and global settings dialogs
+        "guide.text": (
+            "Kindle Bridge Desktop runs entirely on your machine: no web server, "
+            "no open ports, no browser.\n\n"
+            "Reader\n"
+            "  · Click Reader on the left, then pick a book from the shelf. "
+            "TXT / MOBI are converted to reflowable content automatically.\n"
+            "  · Scroll / paged layouts, font and theme switching, TOC jumping, "
+            "full-text search and bookmarks.\n"
+            "  · Right-click selected text to look up, read aloud or annotate. "
+            "Ctrl+F search, Ctrl+D bookmark, arrow keys to turn pages.\n\n"
+            "Deliver & Convert\n"
+            "  · Import EPUB / MOBI in Deliver to Device, run a check, then "
+            "choose a route, convert to AZW3 or deliver directly.\n"
+            "  · Simplified/Traditional conversion works offline on EPUB / TXT "
+            "and can place results into the inbox.\n\n"
+            "Text to Speech & Audiobooks\n"
+            "  · Local TTS uses Coqui; the first run downloads a voice model. "
+            "Preview and save WAV in Speech & Audiobooks.\n"
+            "  · Full-book audiobooks need the optional ebook2audiobook; "
+            "an install hint appears if it is missing.\n\n"
+            "Data Locations\n"
+            "  · Inbox: inbox/    Export: export/\n"
+            "  · Progress / annotations / bookmarks: bookshelf/*.json\n"
+            "  · Desktop preferences: bookshelf/desktop-prefs.json\n\n"
+            "Plugins (optional)\n"
+            "  · Click Plugins above to see built-in book sources / formats / "
+            "themes / dictionaries.\n"
+            "  · Custom plugins live in bookshelf/plugins/<id>/manifest.json "
+            "and take effect after a restart.\n"
+            "  · Plugins only provide JSON declarations; external Python code "
+            "is never executed.\n\n"
+            "Privacy\n"
+            "  · Everything works offline except public-domain book search and "
+            "optional model / tool installation.\n"
+            "  · LAN progress sync is off by default; when enabled it only "
+            "listens on the local network temporarily and never contacts a cloud service.\n"),
+        "guide.btn.check": "Check for updates", "guide.btn.plugins": "Plugins",
+        "guide.btn.lansync": "LAN sync", "guide.btn.scale": "UI scale",
+        "guide.btn.data": "Open data folder", "guide.btn.close": "Close",
+        "guide.plugins.title": "Plugins", "guide.plugins.note":
+            "Plugin folder: bookshelf/plugins/<id>/manifest.json · changes need a restart",
+        "guide.plugins.col.name": "Name", "guide.plugins.col.kind": "Extension",
+        "guide.plugins.col.version": "Version", "guide.plugins.col.state": "Status",
+        "guide.plugins.col.desc": "Description", "guide.plugins.on": "Enable",
+        "guide.plugins.off": "Disable", "guide.plugins.open": "Open plugins folder",
+        "guide.plugins.builtin": "Built-in", "guide.plugins.builtin_tip":
+            "Built-in features ship with the app and cannot be disabled.",
+        "guide.plugins.save_fail": "Could not write plugin state file.",
+        "guide.sync.title": "LAN Progress Sync", "guide.sync.note":
+            "Off by default: the app only listens on the LAN after you click Start, "
+            "and stops when the app exits.\n"
+            "Enter http://IP:port on another device to sync reading progress "
+            "(newest timestamp wins).",
+        "guide.sync.status_off": "Service: off", "guide.sync.status_on": "Service: running",
+        "guide.sync.pin": "Optional PIN:", "guide.sync.peer": "Peer address:",
+        "guide.sync.start": "Start service", "guide.sync.stop": "Stop service",
+        "guide.sync.sync": "Sync now", "guide.sync.discover": "Find peers",
+        "guide.sync.probe": "Test connection", "guide.sync.pin_tag": "PIN protected",
+        "guide.sync.stopped": "Service stopped, port released.",
+        "guide.sync.discovering": "Looking for devices on the LAN…",
+        "guide.sync.no_peer": "No peers found; make sure the other device is running, "
+                              "or enter its address manually.",
+        "guide.sync.found": "Found: ", "guide.sync.bad_url": "Address must start with http://",
+        "guide.sync.unknown": "Unknown device",
+        "guide.scale.title": "UI Scale", "guide.scale.note":
+            "Zoom the whole interface. 100% keeps a consistent layout on every screen;\n"
+            "on high-DPI / 4K screens choose Follow system DPI. Restart to apply.",
+        "guide.scale.saved": "Saved; restarts to apply (preview {effect})",
+        "guide.scale.current": "Current: {value}",
+        "guide.scale.default": "100% (default)", "guide.scale.auto": "Follow system DPI",
+        "guide.scale.save": "Save", "guide.scale.cancel": "Cancel",
     },
 }
 

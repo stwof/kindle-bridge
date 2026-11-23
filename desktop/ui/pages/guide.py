@@ -21,6 +21,7 @@ except ImportError:
     ttkb = None
     ToastNotification = None
 
+from desktop import i18n
 from desktop import updater
 from desktop import services as svc
 from desktop import theme
@@ -70,16 +71,18 @@ class GuideSection(Section):
         bar.pack(fill="x", padx=26, pady=(0, 10))
         tk.Label(bar, text=f"Kindle Bridge {updater.current_version()}",
                  bg=theme.BG, fg=theme.MUTED, font=theme.font(9)).pack(side="left")
-        ttk.Button(bar, text="检查更新", style="Ghost.TButton",
-                   command=lambda: self.app.check_updates(silent=False)).pack(side="right")
-        ttk.Button(bar, text="插件管理", style="Ghost.TButton",
-                   command=self._open_plugins).pack(side="right", padx=8)
-        ttk.Button(bar, text="局域网同步", style="Ghost.TButton",
-                   command=self._open_lansync).pack(side="right", padx=8)
-        ttk.Button(bar, text="界面缩放", style="Ghost.TButton",
-                   command=self._open_scale).pack(side="right", padx=8)
-        ttk.Button(bar, text="打开数据目录", style="Ghost.TButton",
-                   command=lambda: svc.open_path(svc.DATA_DIR)).pack(side="right", padx=8)
+        self._bar_buttons = {}
+        for key, command, side_pad in (
+            ("guide.btn.check", lambda: self.app.check_updates(silent=False), 0),
+            ("guide.btn.plugins", self._open_plugins, 8),
+            ("guide.btn.lansync", self._open_lansync, 8),
+            ("guide.btn.scale", self._open_scale, 8),
+            ("guide.btn.data", lambda: svc.open_path(svc.DATA_DIR), 8),
+        ):
+            btn = ttk.Button(bar, text=i18n.t(key), style="Ghost.TButton",
+                             command=command)
+            btn.pack(side="right", padx=side_pad)
+            self._bar_buttons[key] = btn
 
         card = theme.card(self.frame)
         card.pack(fill="both", expand=True, padx=26, pady=(0, 22))
@@ -89,16 +92,37 @@ class GuideSection(Section):
         txt.configure(yscrollcommand=sb.set)
         txt.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        txt.insert("1.0", self.TEXT)
+        txt.insert("1.0", i18n.t("guide.text"))
         txt.configure(state="disabled")
+        self.guide_text = txt
+
+    def retranslate(self) -> None:
+        """语言切换后刷新页头、按钮与说明正文（弹窗下次打开生效）。"""
+        super().retranslate()
+        for key, btn in getattr(self, "_bar_buttons", {}).items():
+            try:
+                btn.configure(text=i18n.t(key))
+            except Exception:  # noqa: BLE001
+                pass
+        txt = getattr(self, "guide_text", None)
+        if txt is not None:
+            try:
+                txt.configure(state="normal")
+                txt.delete("1.0", "end")
+                txt.insert("1.0", i18n.t("guide.text"))
+                txt.configure(state="disabled")
+            except Exception:  # noqa: BLE001
+                pass
 
     def _open_plugins(self) -> None:
         """插件管理弹窗：内置能力 + 用户插件；内置项只读。"""
-        win = Dialog(self.app, "插件管理", 680, 440, min_width=520, min_height=320)
-        win.note("插件目录：bookshelf/plugins/<id>/manifest.json · 改动需重启生效",
-                 pady=(14, 6))
+        win = Dialog(self.app, i18n.t("guide.plugins.title"), 680, 440,
+                     min_width=520, min_height=320)
+        win.note(i18n.t("guide.plugins.note"), pady=(14, 6))
         box, tv = make_tree(
-            win, ["名称", "扩展点", "版本", "状态", "说明"],
+            win, [i18n.t("guide.plugins.col.name"), i18n.t("guide.plugins.col.kind"),
+                  i18n.t("guide.plugins.col.version"), i18n.t("guide.plugins.col.state"),
+                  i18n.t("guide.plugins.col.desc")],
             [170, 92, 56, 62, 250], selectmode="browse", height=12)
         box.pack(fill="both", expand=True, padx=16, pady=(0, 8))
 
@@ -106,7 +130,8 @@ class GuideSection(Section):
             for item in tv.get_children():
                 tv.delete(item)
             for p in svc.plugins_list():
-                state = p["error"] or ("启用" if p["enabled"] else "停用")
+                state = p["error"] or (i18n.t("guide.plugins.on")
+                                       if p["enabled"] else i18n.t("guide.plugins.off"))
                 tv.insert("", "end", iid=p["id"],
                           values=(p["name"], p["kind"], p["version"], state,
                                   p["description"]))
@@ -125,28 +150,29 @@ class GuideSection(Section):
                 messagebox.showerror("保存失败", "无法写入插件状态文件。", parent=win)
 
         bar = win.actions()
-        ttk.Button(bar, text="启用", command=lambda: toggle(True)).pack(side="left")
-        ttk.Button(bar, text="停用", command=lambda: toggle(False)).pack(side="left", padx=8)
-        ttk.Button(bar, text="打开插件目录", style="Ghost.TButton",
+        ttk.Button(bar, text=i18n.t("guide.plugins.on"),
+                   command=lambda: toggle(True)).pack(side="left")
+        ttk.Button(bar, text=i18n.t("guide.plugins.off"),
+                   command=lambda: toggle(False)).pack(side="left", padx=8)
+        ttk.Button(bar, text=i18n.t("guide.plugins.open"), style="Ghost.TButton",
                    command=lambda: svc.open_path(svc.plugins_dir())).pack(side="right")
-        ttk.Button(bar, text="关闭", style="Ghost.TButton",
+        ttk.Button(bar, text=i18n.t("guide.btn.close"), style="Ghost.TButton",
                    command=win.destroy).pack(side="right", padx=8)
         refresh()
 
     def _open_lansync(self) -> None:
         """局域网同步弹窗：默认关闭，用户主动开启才监听端口。"""
-        win = Dialog(self.app, "局域网进度同步", 560, 430,
+        win = Dialog(self.app, i18n.t("guide.sync.title"), 560, 430,
                      min_width=460, min_height=360)
-        win.note("默认关闭：只有点「开启服务」后才会监听局域网，程序退出即停止。\n"
-                 "另一台设备填入 http://IP:端口 即可同步阅读进度（按更新时间取新）。")
-        status = tk.StringVar(value="服务：未开启")
+        win.note(i18n.t("guide.sync.note"))
+        status = tk.StringVar(value=i18n.t("guide.sync.status_off"))
         tk.Label(win, textvariable=status, bg=theme.BG, fg=theme.TEXT,
                  font=theme.font(11, bold=True), justify="left").pack(
                      fill="x", padx=16)
 
         pin_row = tk.Frame(win, bg=theme.BG)
         pin_row.pack(fill="x", padx=16, pady=8)
-        tk.Label(pin_row, text="可选 PIN：", bg=theme.BG,
+        tk.Label(pin_row, text=i18n.t("guide.sync.pin"), bg=theme.BG,
                  fg=theme.TEXT).pack(side="left")
         pin_var = tk.StringVar()
         tk.Entry(pin_row, textvariable=pin_var, show="*", width=18).pack(
@@ -154,7 +180,7 @@ class GuideSection(Section):
 
         peer_row = tk.Frame(win, bg=theme.BG)
         peer_row.pack(fill="x", padx=16, pady=(0, 8))
-        tk.Label(peer_row, text="对端地址：", bg=theme.BG,
+        tk.Label(peer_row, text=i18n.t("guide.sync.peer"), bg=theme.BG,
                  fg=theme.TEXT).pack(side="left")
         peer_var = tk.StringVar(value="http://")
         tk.Entry(peer_row, textvariable=peer_var, width=34).pack(
@@ -170,10 +196,11 @@ class GuideSection(Section):
             if state["running"]:
                 addresses = "  ".join(
                     f"http://{ip}:{state['port']}" for ip in state["addresses"])
-                status.set(f"服务：运行中\n{addresses}"
-                           + ("  · PIN 保护" if state["pin_protected"] else ""))
+                status.set(f"{i18n.t('guide.sync.status_on')}\n{addresses}"
+                           + (f"  · {i18n.t('guide.sync.pin_tag')}"
+                              if state["pin_protected"] else ""))
             else:
-                status.set("服务：未开启")
+                status.set(i18n.t("guide.sync.status_off"))
 
         def peer_url() -> str:
             url = peer_var.get().strip().rstrip("/")
@@ -223,16 +250,19 @@ class GuideSection(Section):
                 out.set(f"同步失败：{ex}")
 
         ops = win.actions(pady=6)
-        ttk.Button(ops, text="开启服务", command=do_start).pack(side="left")
-        ttk.Button(ops, text="停止服务", command=do_stop).pack(side="left", padx=8)
-        ttk.Button(ops, text="立即同步", command=do_sync).pack(side="left")
+        ttk.Button(ops, text=i18n.t("guide.sync.start"),
+                   command=do_start).pack(side="left")
+        ttk.Button(ops, text=i18n.t("guide.sync.stop"),
+                   command=do_stop).pack(side="left", padx=8)
+        ttk.Button(ops, text=i18n.t("guide.sync.sync"),
+                   command=do_sync).pack(side="left")
 
         ops2 = win.actions(pady=(0, 14))
-        ttk.Button(ops2, text="发现对端", style="Ghost.TButton",
+        ttk.Button(ops2, text=i18n.t("guide.sync.discover"), style="Ghost.TButton",
                    command=do_discover).pack(side="left")
-        ttk.Button(ops2, text="测试连接", style="Ghost.TButton",
+        ttk.Button(ops2, text=i18n.t("guide.sync.probe"), style="Ghost.TButton",
                    command=do_probe).pack(side="left", padx=8)
-        ttk.Button(ops2, text="关闭", style="Ghost.TButton",
+        ttk.Button(ops2, text=i18n.t("guide.btn.close"), style="Ghost.TButton",
                    command=win.destroy).pack(side="right")
         refresh()
 
@@ -244,24 +274,24 @@ class GuideSection(Section):
         """
         from desktop import theme as theme_mod
 
-        win = Dialog(self.app, "界面缩放", 460, 240,
+        win = Dialog(self.app, i18n.t("guide.scale.title"), 460, 240,
                      min_width=400, min_height=210, resizable=False)
         current = self.app.prefs.get("ui_scale", 1.0)
-        labels = ["100%（默认）", "跟随系统 DPI", "90%", "110%", "125%", "150%"]
+        default_label = i18n.t("guide.scale.default")
+        auto_label = i18n.t("guide.scale.auto")
+        labels = [default_label, auto_label, "90%", "110%", "125%", "150%"]
         values = [1.0, "auto", 0.9, 1.1, 1.25, 1.5]
-        selected = "跟随系统 DPI" if current == "auto" else \
-            (f"{int(float(current) * 100)}%" if current != 1.0 else labels[0])
+        selected = auto_label if current == "auto" else \
+            (f"{int(float(current) * 100)}%" if current != 1.0 else default_label)
         if selected not in labels:
-            selected = labels[0]
+            selected = default_label
         choice = tk.StringVar(value=selected)
 
-        win.note("放大或缩小整个界面的文字与控件。默认 100% 在各类屏幕上布局一致；\n"
-                 "高 DPI / 4K 屏可选「跟随系统 DPI」。改动后重启程序生效。",
-                 pady=(14, 10))
+        win.note(i18n.t("guide.scale.note"), pady=(14, 10))
         row = win.body(pady=(0, 8))
         ttk.Combobox(row, textvariable=choice, values=labels,
                      state="readonly", width=18).pack(side="left", padx=(0, 10))
-        tip = tk.StringVar(value=f"当前生效：{self.app.ui_scale}")
+        tip = tk.StringVar(value=i18n.t("guide.scale.current", value=self.app.ui_scale))
         tk.Label(row, textvariable=tip, bg=theme.BG, fg=theme.MUTED,
                  font=theme.font(9)).pack(side="left")
 
@@ -269,13 +299,13 @@ class GuideSection(Section):
             idx = labels.index(choice.get())
             self.app.save_pref("ui_scale", values[idx])
             effect = theme_mod.apply_scale(self.app, values[idx])
-            tip.set(f"已保存，重启后生效（预览 {effect}）")
+            tip.set(i18n.t("guide.scale.saved", effect=effect))
             self.app.after(400, win.destroy)
 
         bar = win.actions()
-        ttk.Button(bar, text="保存", style="Primary.TButton",
+        ttk.Button(bar, text=i18n.t("guide.scale.save"), style="Primary.TButton",
                    command=save).pack(side="right")
-        ttk.Button(bar, text="取消", style="Ghost.TButton",
+        ttk.Button(bar, text=i18n.t("guide.scale.cancel"), style="Ghost.TButton",
                    command=win.destroy).pack(side="right", padx=8)
 
 
