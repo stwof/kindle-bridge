@@ -55,8 +55,14 @@ class GuideSection(Section):
   · 阅读进度 / 标注 / 书签：bookshelf/*.json
   · 桌面偏好：bookshelf/desktop-prefs.json
 
+插件（可选）
+  · 点右上「插件管理」可查看内置的书源 / 格式 / 主题 / 词典能力。
+  · 自定义插件放在 bookshelf/plugins/<id>/manifest.json，重启后生效。
+  · 插件只提供 JSON 声明，不会执行外部 Python 代码。
+
 隐私
   · 除了公版书检索与可选的模型 / 工具安装，其余功能均离线完成。
+  · 局域网进度同步默认关闭；开启后只在本地网络临时监听，不连任何云服务。
 """
 
     def build(self) -> None:
@@ -66,6 +72,10 @@ class GuideSection(Section):
                  bg=theme.BG, fg=theme.MUTED, font=theme.font(9)).pack(side="left")
         ttk.Button(bar, text="检查更新", style="Ghost.TButton",
                    command=lambda: self.app.check_updates(silent=False)).pack(side="right")
+        ttk.Button(bar, text="插件管理", style="Ghost.TButton",
+                   command=self._open_plugins).pack(side="right", padx=8)
+        ttk.Button(bar, text="局域网同步", style="Ghost.TButton",
+                   command=self._open_lansync).pack(side="right", padx=8)
         ttk.Button(bar, text="打开数据目录", style="Ghost.TButton",
                    command=lambda: svc.open_path(svc.DATA_DIR)).pack(side="right", padx=8)
 
@@ -79,6 +89,174 @@ class GuideSection(Section):
         sb.pack(side="right", fill="y")
         txt.insert("1.0", self.TEXT)
         txt.configure(state="disabled")
+
+    def _open_plugins(self) -> None:
+        """插件管理弹窗：内置能力 + 用户插件；内置项只读。"""
+        win = tk.Toplevel(self.app)
+        win.title("插件管理")
+        win.geometry("680x440")
+        win.minsize(520, 320)
+        win.transient(self.app)
+        try:
+            win.configure(bg=theme.BG)
+        except Exception:                                  # noqa: BLE001
+            pass
+
+        tk.Label(win, text="插件目录：bookshelf/plugins/<id>/manifest.json · 改动需重启生效",
+                 bg=theme.BG, fg=theme.MUTED, font=theme.font(9)).pack(
+                     fill="x", padx=16, pady=(14, 6))
+        box, tv = make_tree(
+            win, ["名称", "扩展点", "版本", "状态", "说明"],
+            [170, 92, 56, 62, 250], selectmode="browse", height=12)
+        box.pack(fill="both", expand=True, padx=16, pady=(0, 8))
+
+        def refresh() -> None:
+            for item in tv.get_children():
+                tv.delete(item)
+            for p in svc.plugins_list():
+                state = p["error"] or ("启用" if p["enabled"] else "停用")
+                tv.insert("", "end", iid=p["id"],
+                          values=(p["name"], p["kind"], p["version"], state,
+                                  p["description"]))
+
+        def toggle(enable: bool) -> None:
+            sel = tv.selection()
+            if not sel:
+                return
+            pid = str(sel[0])
+            if pid.startswith("builtin."):
+                messagebox.showinfo("内置能力", "内置项随程序提供，不能停用。", parent=win)
+                return
+            if svc.plugin_set_enabled(pid, enable):
+                refresh()
+            else:
+                messagebox.showerror("保存失败", "无法写入插件状态文件。", parent=win)
+
+        bar = tk.Frame(win, bg=theme.BG)
+        bar.pack(fill="x", padx=16, pady=(0, 16))
+        ttk.Button(bar, text="启用", command=lambda: toggle(True)).pack(side="left")
+        ttk.Button(bar, text="停用", command=lambda: toggle(False)).pack(side="left", padx=8)
+        ttk.Button(bar, text="打开插件目录", style="Ghost.TButton",
+                   command=lambda: svc.open_path(svc.plugins_dir())).pack(side="right")
+        ttk.Button(bar, text="关闭", style="Ghost.TButton",
+                   command=win.destroy).pack(side="right", padx=8)
+        refresh()
+
+    def _open_lansync(self) -> None:
+        """局域网同步弹窗：默认关闭，用户主动开启才监听端口。"""
+        win = tk.Toplevel(self.app)
+        win.title("局域网进度同步")
+        win.geometry("560x430")
+        win.minsize(460, 360)
+        win.transient(self.app)
+        try:
+            win.configure(bg=theme.BG)
+        except Exception:                                  # noqa: BLE001
+            pass
+
+        tk.Label(win,
+                 text="默认关闭：只有点「开启服务」后才会监听局域网，程序退出即停止。\n"
+                      "另一台设备填入 http://IP:端口 即可同步阅读进度（按更新时间取新）。",
+                 bg=theme.BG, fg=theme.MUTED, font=theme.font(9),
+                 justify="left").pack(fill="x", padx=16, pady=(14, 8))
+        status = tk.StringVar(value="服务：未开启")
+        tk.Label(win, textvariable=status, bg=theme.BG, fg=theme.TEXT,
+                 font=theme.font(11, bold=True), justify="left").pack(
+                     fill="x", padx=16)
+
+        pin_row = tk.Frame(win, bg=theme.BG)
+        pin_row.pack(fill="x", padx=16, pady=8)
+        tk.Label(pin_row, text="可选 PIN：", bg=theme.BG,
+                 fg=theme.TEXT).pack(side="left")
+        pin_var = tk.StringVar()
+        tk.Entry(pin_row, textvariable=pin_var, show="*", width=18).pack(
+            side="left", padx=6)
+
+        peer_row = tk.Frame(win, bg=theme.BG)
+        peer_row.pack(fill="x", padx=16, pady=(0, 8))
+        tk.Label(peer_row, text="对端地址：", bg=theme.BG,
+                 fg=theme.TEXT).pack(side="left")
+        peer_var = tk.StringVar(value="http://")
+        tk.Entry(peer_row, textvariable=peer_var, width=34).pack(
+            side="left", padx=6, fill="x", expand=True)
+
+        out = tk.StringVar(value="")
+        tk.Label(win, textvariable=out, bg=theme.BG, fg=theme.MUTED,
+                 font=theme.font(9), wraplength=520, justify="left").pack(
+                     fill="x", padx=16, pady=6)
+
+        def refresh() -> None:
+            state = svc.lansync_state()
+            if state["running"]:
+                addresses = "  ".join(
+                    f"http://{ip}:{state['port']}" for ip in state["addresses"])
+                status.set(f"服务：运行中\n{addresses}"
+                           + ("  · PIN 保护" if state["pin_protected"] else ""))
+            else:
+                status.set("服务：未开启")
+
+        def peer_url() -> str:
+            url = peer_var.get().strip().rstrip("/")
+            return url if url.startswith("http://") else ""
+
+        def do_start() -> None:
+            info = svc.lansync_start(pin_var.get().strip())
+            refresh()
+            out.set(f"已开启，端口 {info['port']}；把上面的地址告诉另一台设备。")
+
+        def do_stop() -> None:
+            svc.lansync_stop()
+            refresh()
+            out.set("服务已停止，端口已释放。")
+
+        def do_discover() -> None:
+            out.set("正在发现同一局域网的设备…")
+            win.update_idletasks()
+            peers = svc.lansync_discover()
+            if not peers:
+                out.set("没发现对端；确认对方已开启服务，或直接填写地址。")
+                return
+            peer_var.set(peers[0]["url"])
+            out.set("发现：" + "、".join(p["device"] for p in peers[:3]))
+
+        def do_probe() -> None:
+            url = peer_url()
+            if not url:
+                out.set("地址需以 http:// 开头。")
+                return
+            try:
+                info = svc.lansync_probe(url, pin_var.get().strip())
+                out.set(f"已连接：{info.get('device', '未知设备')}")
+            except Exception as ex:                        # noqa: BLE001
+                out.set(f"连不上：{ex}")
+
+        def do_sync() -> None:
+            url = peer_url()
+            if not url:
+                out.set("地址需以 http:// 开头。")
+                return
+            try:
+                result = svc.lansync_sync(url, pin_var.get().strip())
+                out.set(f"同步完成：远端更新 {result['changed']} 本，共 {result['count']} 本。"
+                        if result.get("ok") else f"同步失败：{result.get('error')}")
+            except Exception as ex:                        # noqa: BLE001
+                out.set(f"同步失败：{ex}")
+
+        ops = tk.Frame(win, bg=theme.BG)
+        ops.pack(fill="x", padx=16, pady=6)
+        ttk.Button(ops, text="开启服务", command=do_start).pack(side="left")
+        ttk.Button(ops, text="停止服务", command=do_stop).pack(side="left", padx=8)
+        ttk.Button(ops, text="立即同步", command=do_sync).pack(side="left")
+
+        ops2 = tk.Frame(win, bg=theme.BG)
+        ops2.pack(fill="x", padx=16, pady=(0, 14))
+        ttk.Button(ops2, text="发现对端", style="Ghost.TButton",
+                   command=do_discover).pack(side="left")
+        ttk.Button(ops2, text="测试连接", style="Ghost.TButton",
+                   command=do_probe).pack(side="left", padx=8)
+        ttk.Button(ops2, text="关闭", style="Ghost.TButton",
+                   command=win.destroy).pack(side="right")
+        refresh()
 
 
 # ---------------------------------------------------------------------------

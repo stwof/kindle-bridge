@@ -261,6 +261,17 @@ def lookup(word: str) -> dict:
     }
 
 
+def register_dict(name: str, entries: dict) -> None:
+    """插件词条注入（P3-13）。
+
+    复用现有 stardict 索引链，lookup / suggest / stats 无需改动；同名词典覆盖升级。
+    """
+    if not name or not isinstance(entries, dict):
+        raise ValueError("词典插件需要 name 与 entries 对象")
+    cache = _ensure()
+    cache.setdefault("stardict", {})[name] = dict(entries)
+
+
 def suggest(word: str, limit: int = 8) -> list[str]:
     """前缀联想，按词长再按字典序排列，短词优先。"""
     c = _ensure()

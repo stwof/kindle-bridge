@@ -613,3 +613,74 @@ def open_path(path: str) -> bool:
         return True
     except OSError:
         return False
+
+
+# ---------------------------------------------------------------------------
+# 插件系统（P3-13）：界面只经这一层访问，避免页面直接依赖插件模块
+# ---------------------------------------------------------------------------
+def plugins_dir() -> str:
+    from . import plugins
+    return plugins.plugin_dir()
+
+
+def plugins_list() -> list[dict]:
+    from . import plugins
+    return [p.to_dict() for p in plugins.all_plugins()]
+
+
+def plugin_set_enabled(plugin_id: str, enabled: bool) -> bool:
+    from . import plugins
+    return plugins.set_enabled(plugin_id, enabled)
+
+
+def plugins_reload() -> dict:
+    from . import plugins
+    return plugins.bootstrap()
+
+
+# ---------------------------------------------------------------------------
+# 局域网进度同步（P3-15）：实例保存在这层，弹窗开关都走这里；默认不启动
+# ---------------------------------------------------------------------------
+_LANSYNC = None
+
+
+def lansync_state() -> dict:
+    from . import lansync
+    if _LANSYNC is None:
+        return {"running": False, "port": 0, "addresses": lansync.local_ips(),
+                "pin_protected": False}
+    return _LANSYNC.info()
+
+
+def lansync_start(pin: str = "") -> dict:
+    global _LANSYNC
+    from . import lansync
+    if _LANSYNC is None:
+        _LANSYNC = lansync.SyncServer(pin=pin)
+    else:
+        _LANSYNC.pin = pin or ""
+    return _LANSYNC.start()
+
+
+def lansync_stop() -> dict:
+    global _LANSYNC
+    if _LANSYNC is not None:
+        _LANSYNC.stop()
+        _LANSYNC = None
+    return lansync_state()
+
+
+def lansync_probe(url: str, pin: str = "") -> dict:
+    from . import lansync
+    return lansync.probe(url, pin)
+
+
+def lansync_sync(url: str, pin: str = "") -> dict:
+    from . import lansync
+    return lansync.sync_once(url, pin=pin)
+
+
+def lansync_discover() -> list[dict]:
+    from . import lansync
+    return lansync.discover()
+

@@ -1,0 +1,63 @@
+{
+  "threshold": 0.9,
+  "count": 11,
+  "passed": 11,
+  "failed": 0,
+  "items": [
+    {
+      "name": "01-scroll.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "01b-cover.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "02-page.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "03-dual.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "04-dark.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "04b-cover-dark.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "05-settings.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "06-narrow.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "07-immersive.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "09-english.png",
+      "similarity": 1.0,
+      "ok": true
+    },
+    {
+      "name": "10-tasks.png",
+      "similarity": 1.0,
+      "ok": true
+    }
+  ]
+}

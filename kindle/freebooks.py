@@ -103,6 +103,83 @@ LANGS = [
 ]
 
 
+# ---------------------------------------------------------------- 插件书源（P3-13）
+# 插件只声明「检索 API 模板 + 字段映射」，不执行插件代码；请求失败与内置源一样隔离。
+_CUSTOM_SOURCES: list[dict] = []
+
+
+def register_source(sid: str, name: str, search_url: str = "",
+                    fields: dict | None = None) -> None:
+    """登记插件书源：sid 进下拉框，search_url 提供时参与检索。"""
+    sid = (sid or "").strip()
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", sid):
+        raise ValueError("书源 id 不合法")
+    if not any(s.get("id") == sid for s in SOURCES):
+        SOURCES.append({"id": sid, "name": name or sid})
+    if search_url:
+        spec = {"id": sid, "name": name or sid, "search_url": search_url,
+                "fields": fields if isinstance(fields, dict) else {}}
+        _CUSTOM_SOURCES[:] = [s for s in _CUSTOM_SOURCES if s["id"] != sid]
+        _CUSTOM_SOURCES.append(spec)
+
+
+def _dig(obj, path: str, default=None):
+    """按点号路径取嵌套字段，例如 ``results.0.title`` 暂不支持数组下标。"""
+    cur = obj
+    for part in (path or "").split("."):
+        if not part:
+            continue
+        if not isinstance(cur, dict):
+            return default
+        cur = cur.get(part)
+        if cur is None:
+            return default
+    return cur
+
+
+def _custom_search(q: str, spec: dict, page: int) -> dict:
+    """按插件声明的 JSON 接口检索并映射成统一 item 结构。"""
+    fields = spec.get("fields") or {}
+    url = spec["search_url"].format(q=urllib.parse.quote(q or ""), page=int(page))
+    if urllib.parse.urlparse(url).scheme not in ("http", "https"):
+        raise FreeError("插件书源只支持 http/https")
+    try:
+        with urllib.request.urlopen(url, timeout=SEARCH_DEADLINE) as resp:
+            blob = json.loads(resp.read().decode("utf-8", "replace"))
+    except Exception as ex:                                # noqa: BLE001
+        raise FreeError(f"插件书源请求失败：{ex}") from ex
+    rows = _dig(blob, fields.get("items", ""), blob)
+    if isinstance(rows, dict):
+        rows = list(rows.values())
+    if not isinstance(rows, list):
+        raise FreeError("插件书源返回的条目不是列表")
+
+    sid, sname = spec["id"], spec["name"]
+    items: list[dict] = []
+    for i, row in enumerate(rows[:24]):
+        if not isinstance(row, dict):
+            continue
+        title = str(_dig(row, fields.get("title", "title"), "") or "").strip()
+        if not title:
+            continue
+        did = str(_dig(row, fields.get("id", "id"), i) or i)
+        dl = str(_dig(row, fields.get("download", "download"), "") or "")
+        ext = str(fields.get("ext", ".epub") or ".epub")
+        if not ext.startswith("."):
+            ext = "." + ext
+        items.append({
+            "id": f"{sid}:{did}", "source": sid, "source_name": sname,
+            "title": title,
+            "author": str(_dig(row, fields.get("author", "author"), "") or ""),
+            "langs": [], "downloads": 0,
+            "page_url": str(_dig(row, fields.get("page_url", "url"), "") or ""),
+            "cover": str(_dig(row, fields.get("cover", "cover"), "") or ""),
+            "files": ([{"url": dl, "ext": ext,
+                        "label": f"{sname} · {ext.lstrip('.').upper()}"}] if dl else []),
+            "subjects": []})
+    return {"items": items, "count": len(items)}
+
+
 class FreeError(Exception):
     """取书过程中的可预期错误（网络、源站改版、体积超限…）。"""
 
@@ -790,6 +867,13 @@ def search(q: str = "", source: str = "all", lang: str = "", page: int = 1) -> d
     if want_fp:
         threads.append(("Faded Page", threading.Thread(
             target=run, args=("Faded Page", lambda: _faded_page(q, lang, page)), daemon=True)))
+    # 插件书源（P3-13）：与内置源并行跑，任一源失败只记到 errors
+    for spec in _CUSTOM_SOURCES:
+        if source not in ("all", spec["id"]):
+            continue
+        threads.append((spec["name"], threading.Thread(
+            target=run, args=(spec["name"],
+                              lambda s=spec: _custom_search(q, s, page)), daemon=True)))
     for _, t in threads:
         t.start()
     # 整体预算：所有源共享 SEARCH_DEADLINE，而不是每个源各等这么久。

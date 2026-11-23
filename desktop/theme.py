@@ -112,6 +112,22 @@ THEME_PRESETS = {
 }
 
 
+def register_theme(key: str, label: str, palette: dict) -> None:
+    """插件注册阅读主题（P3-13）。
+
+    未提供的语义色用 light 补齐，避免主题缺一个键就把界面染成黑块。
+    同名 key 视为覆盖升级 —— 方便插件作者改配色后不必换 id。
+    """
+    if not key or not isinstance(palette, dict):
+        raise ValueError("主题 key 与 palette 不能为空")
+    base = dict(READER_THEMES["light"])
+    for name, value in palette.items():
+        if name in base and isinstance(value, str) and value.startswith("#"):
+            base[name] = value
+    READER_THEMES[key] = base
+    THEME_PRESETS[key] = (label or key, base["bg"], base["fg"])
+
+
 def resolve(mode: str = "light") -> dict:
     """把阅读主题解析成语义色，作为界面层统一的取色入口。
 

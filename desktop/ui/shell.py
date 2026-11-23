@@ -65,6 +65,12 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self._selftest_errors: list[str] = []
         self.report_callback_exception = self._callback_error
 
+        # P3-13：先建目录、再装插件 —— 阅读器构造时会读 THEME_PRESETS 生成主题按钮，
+        # 必须在此之前注入，否则插件主题要到下次启动才出现。失败已隔离，不影响启动。
+        svc.ensure_dirs()
+        from desktop import plugins as plugins_mod
+        self.plugin_report = plugins_mod.bootstrap()
+
         self.prefs = _load_prefs()
         i18n.set_lang(self.prefs.get("ui_lang", "zh"))
         self.sections: dict[str, Section] = {}
@@ -85,7 +91,6 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self.show(section if section in self.sections else "dashboard")
         if book and section == "reader":
             self.after(250, lambda: self.sections["reader"].open_book(book))
-        svc.ensure_dirs()
         # 后台预热离线词库（CC-CEDICT 首次解析约需 1 秒），避免第一次划词卡顿
         self.after(500, lambda: self.run_async(svc.dict_warmup))
         # 任务中心状态轮询：主线程读 seq，worker 只改数字，天然不碰 Tk

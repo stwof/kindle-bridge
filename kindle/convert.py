@@ -52,6 +52,24 @@ def find_ebook_convert() -> str | None:
     return None
 
 
+# 插件转换器（P3-13）：target -> 可执行文件路径，只登记命令不执行插件代码
+_PLUGIN_CONVERTERS: dict[str, str] = {}
+
+
+def register_converter(target: str, command: str) -> None:
+    """登记某目标格式的替代转换器；同格式后注册者覆盖前者。"""
+    target = (target or "").strip().lstrip(".").lower()
+    command = (command or "").strip()
+    if not target or not command:
+        raise ValueError("格式插件需要 target 与 command")
+    _PLUGIN_CONVERTERS[target] = command
+
+
+def find_converter_for(target: str) -> str | None:
+    """查插件是否提供了该目标格式的转换器。"""
+    return _PLUGIN_CONVERTERS.get((target or "").strip().lstrip(".").lower())
+
+
 @dataclass
 class ConvertResult:
     file: str
@@ -97,7 +115,7 @@ def export_for_wechat(books: list[dict], out_dir: str) -> list[ConvertResult]:
 def convert_books(books: list[dict], target: str, out_dir: str,
                   converter: str | None = None) -> list[ConvertResult]:
     """用 Calibre 把书籍转换成 target 格式（azw3 / epub / mobi / txt）。"""
-    converter = converter or find_ebook_convert()
+    converter = converter or find_converter_for(target) or find_ebook_convert()
     os.makedirs(out_dir, exist_ok=True)
     results: list[ConvertResult] = []
 

@@ -1,0 +1,8 @@
+# 开发/测试依赖 —— 程序本身运行不需要这些。
+#
+# pytest 能直接收集 tests/ 下的单测（那些测试同时兼容 unittest，没装 pytest 也能跑）：
+#   pytest                         # 推荐
+#   python -m unittest discover -s tests -v   # 无 pytest 时的等价命令
+#
+# 注：本机代理可能拦 PyPI；装不上不影响提交与完整回归，用上面第二条命令即可。
+pytest>=7.0
