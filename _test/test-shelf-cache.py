@@ -127,6 +127,7 @@ def main() -> int:
     chk(st.version("k") == 2 and seen == [("k", 1), ("k", 2)], "订阅者收到每次写入")
     st.invalidate("k")
     chk(st.get("k") is None and st.version("k") == 3, "失效后读不到旧值且版本递增")
+    chk(seen[-1] == ("k", None), "失效也通知订阅者（value=None 表示需重拉）")
 
     # 6) memo 的 TTL 语义
     hits = {"n": 0}

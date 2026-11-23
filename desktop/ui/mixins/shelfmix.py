@@ -19,6 +19,17 @@ class ShelfMixin:
         if not getattr(self, "shelf", []):
             self.load_shelf()
 
+    def on_shelf_changed(self) -> None:
+        """书库变了：在书架视图时重载；正在读书时不打扰（避免重排正文）。"""
+        if getattr(self, "doc", None) is not None:
+            return
+        for name in ("shelf_list_box", "shelf_cover_box"):
+            box = getattr(self, name, None)
+            if box is not None and box.winfo_manager():
+                self.load_shelf()
+                return
+
+
     def load_shelf(self) -> None:
         self.app.run_async(svc.shelf, self._render_shelf)
 

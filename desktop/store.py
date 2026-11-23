@@ -69,6 +69,15 @@ class Store:
             self._data.pop(key, None)
             self._at.pop(key, None)
             self._version[key] = self._version.get(key, 0) + 1
+            subs = list(self._subs.get(key, ()))
+        # 失效也要通知订阅者：书库变更走的是 invalidate（不是 set），
+        # 若这里不广播，UI 就只能等下一次 on_show + TTL 过期才刷新。
+        # 约定：value=None 表示「缓存已失效，请重新拉取」。
+        for fn in subs:
+            try:
+                fn(key, None)
+            except Exception:  # noqa: BLE001 - 订阅者异常不能污染写入口
+                pass
 
     def subscribe(self, key: str, fn) -> None:
         with self._lock:

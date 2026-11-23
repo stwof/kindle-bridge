@@ -90,6 +90,7 @@ PY_TESTS = [
     ("日志与异常兜底", ["test-logs.py"]),
     ("任务中心", ["test-tasks.py"]),
     ("状态store与书架缓存", ["test-shelf-cache.py"]),
+    ("store订阅与跨页一致性", ["test-store-subscribe.py"]),
     ("自动更新", ["test-updater.py"]),
     ("排版引擎PoC", ["test-poc.py"]),
     ("插件系统", ["test-plugins.py"]),

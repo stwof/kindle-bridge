@@ -87,6 +87,14 @@ class Section:
     def on_hide(self) -> None:
         pass
 
+    def on_shelf_changed(self) -> None:
+        """书库变更（导入/删除/转换/下载）后的可选刷新钩子。
+
+        默认空实现；需要即时同步的书架/阅读等页面覆写它。相比等 10s 的
+        快照 TTL 过期，这条通知让当前可见页立刻看到新书，且不必切页才刷新。
+        """
+        pass
+
     def close_overlays(self) -> bool:
         """Esc 时由当前页面关闭浮动层；返回 True 表示已处理。"""
         return False

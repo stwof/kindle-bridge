@@ -18,6 +18,7 @@ except ImportError:
 from desktop import i18n
 from desktop import logs
 from desktop import services as svc
+from desktop import store as store_mod
 from desktop import theme
 from desktop.tasks import TaskCenter
 from desktop.ui import _load_prefs, _save_prefs
@@ -80,6 +81,7 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self.current_key = ""
         self._toast_job = ""
         self._toast = None
+        self._shelf_refresh_job = False
         self._sidebar_visible = True
         # 后台任务中心：所有 run_async / 长任务都从这里走，可看进度与取消
         self.tasks = TaskCenter()
@@ -92,6 +94,10 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
             self.sections[key] = cls(self)
             self.sections[key].frame.grid_remove()
         self.show(section if section in self.sections else "dashboard")
+        # 书库变更订阅：导入/删除/转换/下载会 invalidate shelf，失效广播到这里。
+        # 回调可能在 worker 线程触发，必须用 after() 调度回主线程再碰 Tk。
+        store_mod.store().subscribe(store_mod.ShelfStore.KEY,
+                                    self._on_shelf_invalidated)
         if book and section == "reader":
             self.after(250, lambda: self.sections["reader"].open_book(book))
         # 后台预热离线词库（CC-CEDICT 首次解析约需 1 秒），避免第一次划词卡顿
@@ -298,6 +304,27 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
                 sec.on_resize(self.winfo_width(), self.winfo_height())
             except Exception:  # noqa: BLE001 - 缩放不能让界面崩掉
                 pass
+
+    def _on_shelf_invalidated(self, key: str, value) -> None:
+        """书架快照失效：把刷新调度回主线程，只刷当前可见页。
+
+        多个 invalidate 连续触发（批量下载）时合并成一次，避免重复扫描。
+        """
+        if self._shelf_refresh_job:
+            return
+        self._shelf_refresh_job = True
+
+        def refresh() -> None:
+            self._shelf_refresh_job = False
+            sec = self.sections.get(self.current_key)
+            if sec is None:
+                return
+            try:
+                sec.on_shelf_changed()
+            except Exception as ex:  # noqa: BLE001 - 刷新失败不该中断主流程
+                logs.log_exception("书库刷新失败", ex)
+
+        self.after(120, refresh)
 
     def show(self, key: str) -> None:
         if key not in self.sections:

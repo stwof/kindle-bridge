@@ -76,6 +76,10 @@ class LibrarySection(Section):
     def on_show(self) -> None:
         self.refresh()
 
+    def on_shelf_changed(self) -> None:
+        """书库变更即从 store 订阅收到通知，即时重扫（不必切页等 TTL）。"""
+        self.refresh()
+
     def refresh(self) -> None:
         self.run_async(lambda: svc.collect(force=True), self._render)
 
