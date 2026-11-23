@@ -74,8 +74,10 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
 
         self.prefs = _load_prefs()
         # 界面缩放：默认 1.0（视觉基线），用户可在设置里选 auto 或 0.9~1.5。
-        # 必须在控件构建前应用，tk 字体以点为单位会随 scaling 等比缩放。
+        # 必须在控件构建前应用：tk scaling 管点字号，theme.px() 管像素几何。
         self.ui_scale = theme.apply_scale(self, self.prefs.get("ui_scale", 1.0))
+        self._fit_initial_window()
+        self.minsize(theme.px(960), theme.px(620))
         i18n.set_lang(self.prefs.get("ui_lang", "zh"))
         self.sections: dict[str, Section] = {}
         self.current_key = ""
@@ -83,6 +85,7 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self._toast = None
         self._shelf_refresh_job = False
         self._sidebar_visible = True
+        self._layout_mode = "normal"
         # 后台任务中心：所有 run_async / 长任务都从这里走，可看进度与取消
         self.tasks = TaskCenter()
         self._task_seq = -1
@@ -130,7 +133,7 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        self.sidebar = tk.Frame(self, bg=theme.SIDEBAR, width=226)
+        self.sidebar = tk.Frame(self, bg=theme.SIDEBAR, width=theme.px(226))
         self.sidebar.grid(row=0, column=0, sticky="nsw")
         self.sidebar.grid_propagate(False)
         self.sidebar.grid_rowconfigure(2, weight=1)
@@ -146,8 +149,10 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         labels.pack(side="left", padx=(10, 0))
         tk.Label(labels, text="KINDLE BRIDGE", bg=theme.SIDEBAR, fg=theme.WHITE,
                  font=theme.font(12, True)).pack(anchor="w")
-        tk.Label(labels, text="DESKTOP · LOCAL ONLY", bg=theme.SIDEBAR, fg="#64748B",
-                 font=theme.font(7, True)).pack(anchor="w", pady=(2, 0))
+        self.brand_sub = tk.Label(labels, text="DESKTOP · LOCAL ONLY",
+                                  bg=theme.SIDEBAR, fg="#64748B",
+                                  font=theme.font(7, True))
+        self.brand_sub.pack(anchor="w", pady=(2, 0))
 
         self.nav_buttons: dict[str, dict] = {}
         nav_box = tk.Frame(self.sidebar, bg=theme.SIDEBAR)
@@ -277,9 +282,7 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         try:
             for gl, key in getattr(self, "_group_labels", []):
                 gl.configure(text=i18n.t(key))
-            for key, item in self.nav_buttons.items():
-                item["label"].configure(
-                    text=f"  {i18n.t(f'nav.{key}')}\n  {item['en']}")
+            self._refresh_nav_texts()
             sec = self.sections.get(self.current_key)
             if sec is not None:
                 self.crumb.configure(
@@ -298,12 +301,99 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
     def _on_app_resize(self, _event=None) -> None:
         if _event is not None and _event.widget is not self:
             return
+        self._apply_responsive_layout()
         sec = self.sections.get(self.current_key)
         if sec and hasattr(sec, "on_resize"):
             try:
                 sec.on_resize(self.winfo_width(), self.winfo_height())
             except Exception:  # noqa: BLE001 - 缩放不能让界面崩掉
                 pass
+
+    # ------------------------------------------------------------------
+    # 缩放与响应式：字体靠 tk scaling，几何靠 px()/逻辑宽度断点
+    # ------------------------------------------------------------------
+    def _screen_workarea(self, margin_x: int = 32, margin_y: int = 80) -> tuple[int, int]:
+        try:
+            sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        except tk.TclError:  # pragma: no cover - 无显示环境
+            sw, sh = 1920, 1080
+        return max(640, sw - margin_x), max(520, sh - margin_y)
+
+    def _fit_initial_window(self) -> None:
+        """按缩放调整初始尺寸，但不超出当前屏幕（4K 缩放到 150% 时尤其重要）。"""
+        cap_w, cap_h = self._screen_workarea()
+        width = max(min(theme.px(1360), cap_w), min(theme.px(960), cap_w))
+        height = max(min(theme.px(860), cap_h), min(theme.px(620), cap_h))
+        try:
+            self.geometry(f"{width}x{height}")
+        except tk.TclError:  # pragma: no cover
+            pass
+
+    def _logical_width(self) -> int:
+        """把物理像素换算成 100% 下的逻辑宽度，缩放下断点才不会提前触发。"""
+        scale = max(0.1, float(getattr(self, "ui_scale", 1.0) or 1.0))
+        return max(1, int(self.winfo_width() / scale))
+
+    def _apply_responsive_layout(self, force: bool = False) -> None:
+        """窄屏收窄侧栏并改用单行导航；阅读器的三栏隐藏由它自己的 on_resize 负责。"""
+        logical = self._logical_width()
+        mode = "narrow" if logical < 920 else ("compact" if logical < 1120 else "normal")
+        if not force and mode == getattr(self, "_layout_mode", ""):
+            return
+        self._layout_mode = mode
+        width = 152 if mode == "narrow" else (176 if mode == "compact" else 226)
+        self.sidebar.configure(width=theme.px(width))
+        self._refresh_nav_texts()
+        try:
+            self.brand_sub.configure(text="" if mode == "narrow"
+                                     else "DESKTOP · LOCAL ONLY")
+        except tk.TclError:  # pragma: no cover
+            pass
+        self.update_idletasks()
+
+    def _refresh_nav_texts(self) -> None:
+        mode = getattr(self, "_layout_mode", "normal")
+        zh = i18n.lang() == "zh"
+        for key, item in self.nav_buttons.items():
+            cn = i18n.t(f"nav.{key}")
+            en = item.get("en", "")
+            if mode == "narrow":
+                text = f"  {cn if zh else en}"
+            else:
+                text = f"  {cn}\n  {en}"
+            item["label"].configure(text=text)
+
+    def apply_ui_scale(self, value, *, save: bool = True) -> float:
+        """即时应用缩放：字体、像素 token、窗口尺寸、侧栏与当前页面同步更新。"""
+        old = float(getattr(self, "ui_scale", 1.0) or 1.0)
+        new = theme.apply_scale(self, value)
+        self.ui_scale = new
+        if save:
+            self.save_pref("ui_scale", value)
+        self.minsize(theme.px(960), theme.px(620))
+        # 用户可能已手动调过窗口大小：按比例跟随，再夹到屏幕内。
+        try:
+            cur_w, cur_h = self.winfo_width(), self.winfo_height()
+            if cur_w < 200 or cur_h < 120:
+                self._fit_initial_window()
+            else:
+                cap_w, cap_h = self._screen_workarea()
+                ratio = new / old if old > 0 else 1.0
+                width = min(max(theme.px(960), int(cur_w * ratio)), cap_w)
+                height = min(max(theme.px(620), int(cur_h * ratio)), cap_h)
+                self.geometry(f"{width}x{height}")
+        except tk.TclError:  # pragma: no cover
+            pass
+        # token 已按新比例重算；当前控件里写死的宽度需要显式刷新一次。
+        self._apply_responsive_layout(force=True)
+        sec = self.sections.get(self.current_key)
+        if sec is not None and hasattr(sec, "on_scale_changed"):
+            try:
+                sec.on_scale_changed(old, new)
+            except Exception as exc:  # noqa: BLE001 - 缩放失败不应中断业务
+                logs.log_exception("页面缩放适配失败", exc, "ui")
+        self.update_idletasks()
+        return new
 
     def _on_shelf_invalidated(self, key: str, value) -> None:
         """书架快照失效：把刷新调度回主线程，只刷当前可见页。

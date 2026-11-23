@@ -78,7 +78,7 @@ class SettingsMixin:
         self.family_var.trace_add("write", apply)
 
         r = row("字号")
-        ttk.Scale(r, from_=9, to=28, orient="horizontal", length=170,
+        ttk.Scale(r, from_=9, to=28, orient="horizontal", length=theme.px(170),
                   variable=self.size_var, command=apply).pack(side="left")
         tk.Label(r, textvariable=self.size_var, bg=theme.CARD, fg=theme.TEXT,
                  font=theme.font(theme.SIZE["xs"]), width=3).pack(side="left")
@@ -93,25 +93,25 @@ class SettingsMixin:
         self.weight_var.trace_add("write", apply)
 
         r = row("行距")
-        ttk.Scale(r, from_=1.0, to=2.6, orient="horizontal", length=170,
+        ttk.Scale(r, from_=1.0, to=2.6, orient="horizontal", length=theme.px(170),
                   variable=self.line_var, command=apply).pack(side="left")
         tk.Label(r, textvariable=self.line_var, bg=theme.CARD, fg=theme.TEXT,
                  font=theme.font(theme.SIZE["xs"]), width=4).pack(side="left")
 
         r = row("段距")
-        ttk.Scale(r, from_=0, to=32, orient="horizontal", length=170,
+        ttk.Scale(r, from_=0, to=32, orient="horizontal", length=theme.px(170),
                   variable=self.para_var, command=apply).pack(side="left")
         tk.Label(r, textvariable=self.para_var, bg=theme.CARD, fg=theme.TEXT,
                  font=theme.font(theme.SIZE["xs"]), width=3).pack(side="left")
 
         r = row("页边距")
-        ttk.Scale(r, from_=16, to=96, orient="horizontal", length=170,
+        ttk.Scale(r, from_=16, to=96, orient="horizontal", length=theme.px(170),
                   variable=self.margin_var, command=apply).pack(side="left")
         tk.Label(r, textvariable=self.margin_var, bg=theme.CARD, fg=theme.TEXT,
                  font=theme.font(theme.SIZE["xs"]), width=3).pack(side="left")
 
         r = row("首行缩进")
-        ttk.Scale(r, from_=0, to=4, orient="horizontal", length=170,
+        ttk.Scale(r, from_=0, to=4, orient="horizontal", length=theme.px(170),
                   variable=self.indent_var, command=apply).pack(side="left")
         tk.Label(r, textvariable=self.indent_var, bg=theme.CARD, fg=theme.TEXT,
                  font=theme.font(theme.SIZE["xs"]), width=3).pack(side="left")
@@ -122,7 +122,7 @@ class SettingsMixin:
         self.align_var.trace_add("write", apply)
 
         r = row("亮度")
-        ttk.Scale(r, from_=0.55, to=1.0, orient="horizontal", length=170,
+        ttk.Scale(r, from_=0.55, to=1.0, orient="horizontal", length=theme.px(170),
                   variable=self.bright_var, command=apply).pack(side="left")
         tk.Label(r, textvariable=self.bright_var, bg=theme.CARD, fg=theme.TEXT,
                  font=theme.font(theme.SIZE["xs"]), width=4).pack(side="left")
@@ -140,7 +140,7 @@ class SettingsMixin:
             b = tk.Button(chips, text=label, bg=bg, fg=fg,
                           font=theme.font(theme.SIZE["xs"], True),
                           activebackground=bg, relief="flat", bd=0,
-                          padx=8, pady=5,
+                          padx=theme.px(8), pady=theme.px(5),
                           command=lambda k=key: self._pick_theme(k))
             b.grid(row=i // 3, column=i % 3, padx=3, pady=3, sticky="ew")
             chips.grid_columnconfigure(i % 3, weight=1)
@@ -149,7 +149,8 @@ class SettingsMixin:
         tip_row.pack(fill="x", padx=18, pady=(2, 14))
         tk.Label(tip_row, text="← / → 翻页  ·  Ctrl+F 搜索  ·  Ctrl+D 书签  ·  双击取词",
                  bg=theme.CARD, fg=theme.MUTED,
-                 font=theme.font(theme.SIZE["2xs"])).pack(side="left")
+                 font=theme.font(theme.SIZE["2xs"]),
+                 wraplength=theme.px(420)).pack(side="left")
         theme.button(tip_row, "全部快捷键", self._show_shortcuts,
                      bootstyle="secondary link").pack(side="right")
         win.update_idletasks()

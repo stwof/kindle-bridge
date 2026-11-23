@@ -39,12 +39,15 @@ class ViewFeaturesMixin:
                 self.app.top_bar.grid_remove()
                 self._immersive_btn.place(relx=0.995, rely=0.012, anchor="ne")
             else:
-                self.header_divider.pack(fill="x", padx=28, pady=(16, 0),
+                self.header_divider.pack(fill="x", padx=theme.px(28),
+                                         pady=(theme.px(16), 0),
                                          before=self.reader_body)
-                self.header_box.pack(fill="x", padx=28, pady=(22, 0),
+                self.header_box.pack(fill="x", padx=theme.px(28),
+                                     pady=(theme.px(22), 0),
                                      before=self.header_divider)
                 self.toolbar_bar.master.grid()
-                self.reader_body.pack_configure(padx=20, pady=(0, 18))
+                self.reader_body.pack_configure(padx=theme.px(20),
+                                                pady=(0, theme.px(18)))
                 if getattr(self.app, "_sidebar_visible", True):
                     self.app.sidebar.grid()
                 self.app.top_bar.grid()
@@ -68,24 +71,26 @@ class ViewFeaturesMixin:
             self._auto_hidden_right = False
         else:
             self.left_panel.grid()
-            body.grid_columnconfigure(0, weight=0, minsize=230)
-            # 双页 + 非宽屏：自动收起右栏，避免两页各被压到 200px 以下
-            # （1160 以下会先走 compact，无需重复处理）
-            auto_hide = dual and self.app.winfo_width() < 1360
+            body.grid_columnconfigure(0, weight=0, minsize=theme.px(230))
+            # 双页 + 非宽屏：自动收起右栏，避免两页各被压到 200px 以下。
+            # 断点按逻辑宽度算：150% 缩放下的 1280px 物理宽度等价于 853px。
+            logical = self.app.winfo_width() / max(0.1, float(
+                getattr(self.app, "ui_scale", 1.0) or 1.0))
+            auto_hide = dual and logical < 1360
             self._auto_hidden_right = auto_hide
             if auto_hide:
                 self.right_panel.grid_remove()
                 body.grid_columnconfigure(2, weight=0, minsize=0)
             else:
                 self.right_panel.grid()
-                body.grid_columnconfigure(2, weight=0, minsize=280)
+                body.grid_columnconfigure(2, weight=0, minsize=theme.px(280))
         center = self.center_card
         if dual:
-            center.grid_columnconfigure(0, weight=1, minsize=180)
-            center.grid_columnconfigure(2, weight=1, minsize=180)
+            center.grid_columnconfigure(0, weight=1, minsize=theme.px(180))
+            center.grid_columnconfigure(2, weight=1, minsize=theme.px(180))
             self.reader_text2.grid()
         else:
-            center.grid_columnconfigure(0, weight=1, minsize=200)
+            center.grid_columnconfigure(0, weight=1, minsize=theme.px(200))
             center.grid_columnconfigure(2, weight=0, minsize=0)
             self.reader_text2.grid_remove()
         # 分页按可视行数估算，字体/宽度变化仍可能让某页多出一两行；

@@ -164,21 +164,22 @@ class ThemeMixin:
         # 面板/表格/标签页与正文同步（仅阅读器，其他页面保持浅色）
         self._apply_chrome_theme(self._tree_palette())
         extra = max(0, int((self.line_space - 1.0) * self.font_size * 0.8))
-        indent = self.first_indent * self.font_size
+        indent = theme.px(self.first_indent * self.font_size)
         head_size = self.font_size + (2 if self.layout_var.get() == "dual" else 4)
         for w in (self.reader_text, self.reader_text2):
             w.configure(bg=bg, fg=fg, font=(family, self.font_size, weight),
-                        padx=self.page_margin, pady=28,
-                        spacing1=extra, spacing3=self.para_space,
+                        padx=theme.px(self.page_margin), pady=theme.px(28),
+                        spacing1=extra, spacing3=theme.px(self.para_space),
                         selectbackground=t["sel"], insertbackground=fg)
             w.tag_configure("heading", foreground=heading,
                             font=(family, head_size, "bold"),
-                            spacing1=extra + 10, spacing3=self.para_space + 6,
+                            spacing1=extra + 10,
+                            spacing3=theme.px(self.para_space + 6),
                             justify=self.align, lmargin1=0)
             w.tag_configure("body", foreground=fg, justify=self.align,
                             lmargin1=indent)
             w.tag_configure("list", foreground=fg, justify=self.align,
-                            lmargin1=indent + 18, lmargin2=30)
+                            lmargin1=indent + theme.px(18), lmargin2=theme.px(30))
             w.tag_configure("sel", background=t["sel"])
         # 词典正文本体、联想列表、空状态与状态条也跟随主题
         pal = self._tree_palette()

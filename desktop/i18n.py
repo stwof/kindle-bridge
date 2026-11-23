@@ -141,9 +141,9 @@ CATALOG: dict[str, dict[str, str]] = {
         "guide.sync.found": "发现：", "guide.sync.bad_url": "地址需以 http:// 开头。",
         "guide.sync.unknown": "未知设备",
         "guide.scale.title": "界面缩放", "guide.scale.note":
-            "放大或缩小整个界面的文字与控件。默认 100% 在各类屏幕上布局一致；\n"
-            "高 DPI / 4K 屏可选「跟随系统 DPI」。改动后重启程序生效。",
-        "guide.scale.saved": "已保存，重启后生效（预览 {effect}）",
+            "放大或缩小整个界面的文字与控件。默认 100% 保持一致；\n"
+            "高 DPI / 4K 屏可选「跟随系统 DPI」。保存后立即生效，无需重启。",
+        "guide.scale.saved": "已应用（{effect}），窗口与面板已同步调整",
         "guide.scale.current": "当前生效：{value}",
         "guide.scale.default": "100%（默认）", "guide.scale.auto": "跟随系统 DPI",
         "guide.scale.save": "保存", "guide.scale.cancel": "取消",
@@ -289,9 +289,9 @@ CATALOG: dict[str, dict[str, str]] = {
         "guide.sync.found": "Found: ", "guide.sync.bad_url": "Address must start with http://",
         "guide.sync.unknown": "Unknown device",
         "guide.scale.title": "UI Scale", "guide.scale.note":
-            "Zoom the whole interface. 100% keeps a consistent layout on every screen;\n"
-            "on high-DPI / 4K screens choose Follow system DPI. Restart to apply.",
-        "guide.scale.saved": "Saved; restarts to apply (preview {effect})",
+            "Zoom text and controls together. 100% keeps a consistent layout;\n"
+            "on high-DPI / 4K screens choose Follow system DPI. Changes apply instantly.",
+        "guide.scale.saved": "Applied ({effect}); window and panels resized",
         "guide.scale.current": "Current: {value}",
         "guide.scale.default": "100% (default)", "guide.scale.auto": "Follow system DPI",
         "guide.scale.save": "Save", "guide.scale.cancel": "Cancel",

@@ -30,10 +30,14 @@ class Dialog(tk.Toplevel):
         self.configure(bg=bg or theme.BG)
         self.transient(master)
         self.resizable(resizable, resizable)
+        # 设计稿尺寸是 100% 下的逻辑像素：150% 缩放下弹窗也要同比放大，
+        # 否则「字号变大但输入框没变宽」，实测会截断标题与按钮。
+        width, height = theme.px(width), theme.px(height)
+        min_width, min_height = theme.px(min_width), theme.px(min_height)
         self.geometry(f"{width}x{height}")
         self.minsize(min_width, min_height)
         # 顶部一道主色细线：给弹窗明确的品牌层次，不靠加粗边框显得笨重
-        tk.Frame(self, bg=theme.PRIMARY, height=3).pack(fill="x")
+        tk.Frame(self, bg=theme.PRIMARY, height=theme.px(3)).pack(fill="x")
         self._center_on(master, width, height)
 
     def _center_on(self, master, width: int, height: int) -> None:
@@ -58,7 +62,8 @@ class Dialog(tk.Toplevel):
     def note(self, text: str, *, padx=16, pady=(12, 8)) -> tk.Label:
         """弹窗顶部的灰色说明文字（自动换行）。"""
         lbl = tk.Label(self, text=text, bg=theme.BG, fg=theme.MUTED,
-                       font=theme.font(9), justify="left", wraplength=520)
+                       font=theme.font(9), justify="left",
+                       wraplength=theme.px(520))
         lbl.pack(fill="x", padx=padx, pady=pady)
         return lbl
 
@@ -99,6 +104,42 @@ def form_row(parent, label: str, control_factory, *, width: int = 96,
 def toolbar(parent, *, bg: str | None = None) -> tk.Frame:
     """统一工具栏容器：页面用 pack(side=left/right) 往里放按钮。"""
     return tk.Frame(parent, bg=bg or theme.BG)
+
+
+def segmented(parent, options: list[tuple[str, str]], value: str, on_select,
+              *, get_value=None, refresh=None, bg: str | None = None):
+    """Sun Valley 风格的分段选择器：浅色轨道 + 白色选中片 + hover 反馈。
+
+    ``options`` 为 ``(显示文字, 值)``；返回 ``(容器, {值: 标签})``，
+    调用方可用 ``_apply_*`` 统一改选中态。只借用设计语言，不依赖 sv_ttk。
+    """
+    track = tk.Frame(parent, bg=bg or theme.SOFT_PRIMARY,
+                     padx=theme.px(3), pady=theme.px(3))
+    labels: dict[str, tk.Label] = {}
+    for text, key in options:
+        lb = tk.Label(track, text=text, bg=theme.SOFT_PRIMARY, fg=theme.MUTED,
+                      font=theme.font(theme.SIZE["xs"], True),
+                      padx=theme.px(10), pady=theme.px(4),
+                      highlightthickness=1, highlightbackground=theme.SOFT_PRIMARY,
+                      bd=0, cursor="hand2")
+        lb.pack(side="left")
+
+        def activate(_event, k=key):
+            on_select(k)
+
+        def enter(_event, lab=lb, k=key):
+            if get_value is None or get_value() != k:
+                lab.configure(bg=theme.WHITE, fg=theme.TEXT)
+
+        def leave(_event):
+            if refresh is not None:
+                refresh()
+
+        for seq, handler in (("<Button-1>", activate),
+                             ("<Enter>", enter), ("<Leave>", leave)):
+            lb.bind(seq, handler)
+        labels[key] = lb
+    return track, labels
 
 
 def status_label(parent, textvariable, *, size: int | None = None,

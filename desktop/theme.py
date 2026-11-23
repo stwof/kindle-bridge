@@ -10,6 +10,11 @@
 
 框架选型见 README「UI 框架选型」：ttkbootstrap（MIT）是 tkinter 的样式层，
 保留原生 Treeview / Text，与 PyInstaller 单文件打包兼容。
+
+视觉语言另参考 Sun Valley ttk theme（MIT，Fluent/Sun Valley 圆角控件、
+分段选择器、浅色层叠卡片与明确的 hover/focus 态），只借鉴设计原则，
+不引入其源码或运行时依赖。缩放体系同时管理「点字号」与「像素几何」：
+tk scaling 负责前者，px()/SPACE/RADIUS 负责后者，避免只放大文字不放大容器。
 """
 from __future__ import annotations
 
@@ -84,6 +89,13 @@ SPACE = {"xs": 2, "sm": 4, "md": 8, "lg": 12, "xl": 18, "2xl": 24}
 # 圆角 token（ttkbootstrap 的单位是像素）
 RADIUS = {"sm": 5, "md": 9, "lg": 13, "xl": 18}
 WEIGHT = {"regular": "normal", "medium": "normal", "bold": "bold"}
+
+# 几何 token 的基准值。apply_scale() 会从这里重算，而不是在已缩放的值上
+# 反复相乘；这样 100% → 150% → 100% 往返后尺寸完全一致。
+_SPACE_BASE = dict(SPACE)
+_RADIUS_BASE = dict(RADIUS)
+_ACTIVE_SCALE = 1.0
+_SYSTEM_SCALE: float | None = None
 
 READER_THEMES = {
     "light": {"bg": "#FFFFFF", "fg": "#1E293B", "heading": "#0F172A",
@@ -183,46 +195,118 @@ def is_cjk(text: str) -> bool:
     return bool(_CJK_RE.search(text or ""))
 
 
-# 界面缩放：默认 1.0 与既有视觉基线一致；用户可显式设 0.9~1.5，或用 "auto"
-# 跟随系统 DPI。tk 的字体以「点」为单位，改 scaling 后所有按 font() 构造的
-# 字号会自动等比缩放，不需要重建样式表。
+# 界面缩放：字体走 tk scaling（点 → 像素），几何走 px()/SPACE/RADIUS。
+# 默认 1.0 保持视觉基线；"auto" 使用「窗口创建时」探测到的系统 DPI，
+# 而不是 apply_scale 调用时的当前值（后者会被上一次 apply_scale 改写）。
 SCALE_MIN = 0.9
 SCALE_MAX = 1.5
 SCALE_DEFAULT = 1.0
 
 
-def apply_scale(root: tk.Tk, value) -> float:
-    """设置 tk 缩放并返回实际生效值。
+def _read_tk_scaling(root: tk.Tk) -> float:
+    try:
+        value = float(root.tk.call("tk", "scaling"))
+        return value if value > 0 else SCALE_DEFAULT
+    except (tk.TclError, ValueError, TypeError):  # pragma: no cover
+        return SCALE_DEFAULT
 
-    value 可以是 ``"auto"``（跟随系统 DPI，clamp 到合理区间）、数字，
-    或 None/非法值（回退到 1.0）。默认 1.0 保证既有的视觉回归基线不变。
+
+def capture_system_scale(root: tk.Tk) -> float:
+    """在主题初始化前记录系统 DPI，供后续 "auto" 使用。
+
+    此前 setup() 把 scaling 重置为 1.0，导致 build_guide 里的「跟随系统 DPI」
+    再读当前值永远是 1.0 —— 这是用户看到「自动缩放没生效」的直接原因。
     """
+    global _SYSTEM_SCALE
+    detected = _read_tk_scaling(root)
+    root.kb_system_scale = detected
+    _SYSTEM_SCALE = detected
+    return detected
+
+
+def px(value: float) -> int:
+    """把设计稿里的逻辑像素换算成当前缩放下的真实像素（最小 1px）。"""
+    return max(1, int(round(float(value) * _ACTIVE_SCALE)))
+
+
+def refresh_scaled_styles(style=None) -> None:
+    """缩放变化后同步那些以像素为单位的 ttk 样式项。
+
+    字体不需要在这里改：Tk 的字体以点为单位，tk scaling 已即时影响已有控件。
+    """
+    if style is None:
+        style = getattr(refresh_scaled_styles, "_style", None)
+    if style is None:
+        return
+    configs = (
+        ("Treeview", {"rowheight": px(34)}),
+        ("Reader.Treeview", {"rowheight": px(34)}),
+        ("Treeview.Heading", {"padding": (px(9), px(8))}),
+        ("Reader.Treeview.Heading", {"padding": (px(9), px(8))}),
+        ("TButton", {"padding": (px(12), px(7)), "borderradius": RADIUS["md"]}),
+        ("Primary.TButton", {"padding": (px(14), px(8)), "borderradius": RADIUS["md"]}),
+        ("Success.TButton", {"padding": (px(12), px(8)), "borderradius": RADIUS["md"]}),
+        ("Danger.TButton", {"padding": (px(10), px(7)), "borderradius": RADIUS["md"]}),
+        ("Ghost.TButton", {"padding": (px(8), px(6)), "borderradius": RADIUS["sm"]}),
+        ("TEntry", {"padding": (px(10), px(8)), "borderradius": RADIUS["md"]}),
+        ("TCombobox", {"padding": (px(9), px(7)), "borderradius": RADIUS["md"]}),
+        ("TNotebook.Tab", {"padding": (px(15), px(8)), "borderradius": RADIUS["sm"]}),
+        ("Card.TFrame", {"borderradius": RADIUS["lg"]}),
+        ("Reader.Card.TFrame", {"borderradius": RADIUS["lg"]}),
+        ("Horizontal.TProgressbar", {"thickness": px(7), "borderradius": RADIUS["sm"]}),
+    )
+    for name, options in configs:
+        try:
+            style.configure(name, **options)
+        except (tk.TclError, ValueError):  # 缺主题元素时跳过
+            pass
+
+
+def apply_scale(root: tk.Tk, value) -> float:
+    """设置缩放并让字体与像素几何同步生效，返回实际缩放值。
+
+    value 可为 ``"auto"``（使用窗口创建时探测的系统 DPI）、数字，
+    或 None/非法值（回退到 1.0）。本函数可反复调用，几何 token 始终从
+    基准值重算，不会累积放大。
+    """
+    global _ACTIVE_SCALE
     scale = SCALE_DEFAULT
     if isinstance(value, str):
         if value.strip().lower() == "auto":
-            try:
-                detected = float(root.tk.call("tk", "scaling"))
-                if detected > 0:
-                    scale = detected
-            except (tk.TclError, ValueError):  # pragma: no cover
-                pass
+            detected = getattr(root, "kb_system_scale", None)
+            if not detected or detected <= 0:
+                detected = _read_tk_scaling(root)
+            scale = detected
         else:
             try:
                 scale = float(value)
             except ValueError:
                 scale = SCALE_DEFAULT
-    elif isinstance(value, (int, float)):
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
         scale = float(value)
     scale = max(SCALE_MIN, min(SCALE_MAX, scale))
     try:
         root.tk.call("tk", "scaling", scale)
     except tk.TclError:  # pragma: no cover
         pass
-    return round(scale, 3)
+    scale = round(scale, 3)
+    _ACTIVE_SCALE = scale
+    root.kb_ui_scale = scale
+    for name, base in _SPACE_BASE.items():
+        SPACE[name] = max(1, int(round(base * scale)))
+    for name, base in _RADIUS_BASE.items():
+        RADIUS[name] = max(1, int(round(base * scale)))
+    style = getattr(root, "kb_style", None)
+    if style is not None:
+        refresh_scaled_styles._style = style
+    refresh_scaled_styles(style)
+    return scale
 
 
 def setup(root: tk.Tk) -> None:
     """在 ttkbootstrap 主题之上注册项目语义样式。"""
+    # 必须在任何样式/控件创建前记录系统 DPI；此后再也不强制重置 scaling。
+    capture_system_scale(root)
     if _BootstrapStyle is not None:
         # ttkbootstrap 会 monkeypatch tk 原生控件的构造器，把 bg/fg 强制刷成主题色。
         # 侧栏/卡片依赖自定义色板，因此构建界面前关闭这项自动着色；
@@ -245,12 +329,7 @@ def setup(root: tk.Tk) -> None:
 
     root.configure(bg=BG)
     root.kb_style = style
-    # 默认固定 1.0 保证各 DPI 下布局与视觉基线一致；用户偏好在 shell 读取
-    # prefs 后通过 apply_scale() 覆盖（auto / 0.9~1.5）。
-    try:
-        root.tk.call("tk", "scaling", SCALE_DEFAULT)
-    except tk.TclError:  # pragma: no cover
-        pass
+    refresh_scaled_styles._style = style
 
     # ---- 容器与文字 ----
     style.configure("TFrame", background=BG)
@@ -276,40 +355,43 @@ def setup(root: tk.Tk) -> None:
     style.configure("Eyebrow.TLabel", background=BG, foreground=PRIMARY,
                     font=font(SIZE["2xs"], True))
     style.configure("Chip.TLabel", background=SOFT_PRIMARY, foreground=SOFT_PRIMARY_TEXT,
-                    font=font(SIZE["xs"], True), padding=(9, 3))
+                    font=font(SIZE["xs"], True), padding=(px(9), px(3)))
     style.configure("Ok.TLabel", background="#D1FAE5", foreground=SUCCESS,
-                    font=font(SIZE["xs"], True), padding=(9, 3))
+                    font=font(SIZE["xs"], True), padding=(px(9), px(3)))
     style.configure("Warn.TLabel", background="#FEF3C7", foreground=WARNING,
-                    font=font(SIZE["xs"], True), padding=(9, 3))
+                    font=font(SIZE["xs"], True), padding=(px(9), px(3)))
     style.configure("Bad.TLabel", background="#FEE2E2", foreground=DANGER,
-                    font=font(SIZE["xs"], True), padding=(9, 3))
+                    font=font(SIZE["xs"], True), padding=(px(9), px(3)))
 
     # ---- 按钮：更圆润的触控区域与明确的主次层级 ----
-    style.configure("TButton", font=font(SIZE["sm"]), padding=(12, 7),
+    style.configure("TButton", font=font(SIZE["sm"]), padding=(px(12), px(7)),
                     background=CARD, foreground=TEXT, borderwidth=1,
                     relief="flat", borderradius=RADIUS["md"])
     style.map("TButton", background=[("active", "#F1F5F9"), ("disabled", "#F1F5F9")],
               foreground=[("disabled", "#94A3B8")])
-    style.configure("Primary.TButton", font=font(SIZE["sm"], True), padding=(14, 8),
+    style.configure("Primary.TButton", font=font(SIZE["sm"], True),
+                    padding=(px(14), px(8)),
                     background=PRIMARY, foreground=WHITE, borderwidth=0,
                     relief="flat", borderradius=RADIUS["md"])
     style.map("Primary.TButton", background=[("active", PRIMARY_HOVER),
                                              ("disabled", "#93C5FD")])
-    style.configure("Success.TButton", font=font(SIZE["sm"], True), padding=(12, 8),
+    style.configure("Success.TButton", font=font(SIZE["sm"], True),
+                    padding=(px(12), px(8)),
                     background=SUCCESS, foreground=WHITE, borderwidth=0,
                     borderradius=RADIUS["md"])
-    style.configure("Danger.TButton", font=font(SIZE["sm"]), padding=(10, 7),
+    style.configure("Danger.TButton", font=font(SIZE["sm"]), padding=(px(10), px(7)),
                     background="#FEE2E2", foreground=DANGER, borderwidth=0,
                     borderradius=RADIUS["md"])
-    style.configure("Ghost.TButton", font=font(SIZE["sm"]), padding=(8, 6),
+    style.configure("Ghost.TButton", font=font(SIZE["sm"]), padding=(px(8), px(6)),
                     background=BG, foreground=MUTED, borderwidth=0,
                     borderradius=RADIUS["sm"])
     style.map("Ghost.TButton", background=[("active", "#E5E9F0")])
 
     # ---- 输入 ----
-    style.configure("TEntry", padding=(10, 8), relief="flat", fieldbackground=WHITE,
+    style.configure("TEntry", padding=(px(10), px(8)), relief="flat",
+                    fieldbackground=WHITE,
                     foreground=TEXT, borderwidth=1, borderradius=RADIUS["md"])
-    style.configure("TCombobox", padding=(9, 7), fieldbackground=WHITE,
+    style.configure("TCombobox", padding=(px(9), px(7)), fieldbackground=WHITE,
                     background=WHITE, foreground=TEXT, borderwidth=1,
                     borderradius=RADIUS["md"])
     style.configure("TCheckbutton", background=CARD, foreground=TEXT,
@@ -321,9 +403,10 @@ def setup(root: tk.Tk) -> None:
 
     # ---- 表格 / 滚动条：更舒展的行高与柔和斑马纹 ----
     style.configure("Treeview", background=WHITE, fieldbackground=WHITE, foreground=TEXT,
-                    rowheight=34, borderwidth=0, font=font(SIZE["sm"]))
+                    rowheight=px(34), borderwidth=0, font=font(SIZE["sm"]))
     style.configure("Treeview.Heading", background="#F8FAFC", foreground=MUTED,
-                    font=font(SIZE["xs"], True), borderwidth=0, padding=(9, 8))
+                    font=font(SIZE["xs"], True), borderwidth=0,
+                    padding=(px(9), px(8)))
     style.map("Treeview", background=[("selected", SOFT_PRIMARY)],
               foreground=[("selected", SOFT_PRIMARY_TEXT)])
     style.configure("Vertical.TScrollbar", background="#DDE3EC", troughcolor=BG,
@@ -334,14 +417,15 @@ def setup(root: tk.Tk) -> None:
     # ---- 标签页 / 进度 ----
     style.configure("TNotebook", background=BG, borderwidth=0)
     style.configure("TNotebook.Tab", background="#E8ECF3", foreground=MUTED,
-                    padding=(15, 8), font=font(SIZE["sm"]), borderwidth=0,
+                    padding=(px(15), px(8)), font=font(SIZE["sm"]), borderwidth=0,
                     borderradius=RADIUS["sm"])
     style.map("TNotebook.Tab", background=[("selected", CARD)],
               foreground=[("selected", PRIMARY)])
-    style.configure("Horizontal.TProgressbar", background=PRIMARY, troughcolor="#E5E9F0",
-                    borderwidth=0, thickness=7, borderradius=RADIUS["sm"])
+    style.configure("Horizontal.TProgressbar", background=PRIMARY,
+                    troughcolor="#E5E9F0",
+                    borderwidth=0, thickness=px(7), borderradius=RADIUS["sm"])
     style.configure("Stripe.Horizontal.TProgressbar", background="#60A5FA",
-                    troughcolor="#E5E9F0", borderwidth=0, thickness=7,
+                    troughcolor="#E5E9F0", borderwidth=0, thickness=px(7),
                     borderradius=RADIUS["sm"])
 
     # ---- 键盘焦点可见：ttk 控件聚焦时描边/浅色边切主色 ----
@@ -432,7 +516,7 @@ def empty(parent, title: str, hint: str = "", action: str = "", command=None,
              font=font(SIZE["lg"], True)).pack()
     if hint:
         tk.Label(inner, text=hint, bg=CARD, fg=MUTED,
-                 font=font(SIZE["xs"]), wraplength=320,
+                 font=font(SIZE["xs"]), wraplength=px(320),
                  justify="center").pack(pady=(SPACE["md"], 0))
     if action and command:
         button(inner, action, command, bootstyle="primary outline").pack(
@@ -452,7 +536,7 @@ class Busy:
         self.label = tk.Label(inner, text=text, bg=CARD, fg=MUTED,
                               font=font(SIZE["sm"]))
         self.label.pack(pady=(0, SPACE["md"]))
-        self.bar = ttk.Progressbar(inner, mode="indeterminate", length=170,
+        self.bar = ttk.Progressbar(inner, mode="indeterminate", length=px(170),
                                    style="Stripe.Horizontal.TProgressbar")
         self.bar.pack()
         self._shown = False

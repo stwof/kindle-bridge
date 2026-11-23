@@ -88,6 +88,7 @@ PY_TESTS = [
     ("UI组件库", ["test-components.py"]),
     ("i18n覆盖", ["test-i18n.py"]),
     ("界面缩放(DPI)", ["test-dpi.py"]),
+    ("响应式缩放与适配", ["test-responsive-scale.py"]),
     ("字号按钮", ["test-font-buttons.py"]),
     ("添加书籍", ["test-add-book.py"]),
     ("界面录入书籍", ["test-addbook-ui.py"]),

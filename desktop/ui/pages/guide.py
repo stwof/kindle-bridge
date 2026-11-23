@@ -267,13 +267,11 @@ class GuideSection(Section):
         refresh()
 
     def _open_scale(self) -> None:
-        """界面缩放弹窗：默认 100%，可选跟随系统 DPI 或 90%~150%。
+        """界面缩放弹窗：100% / 跟随系统 DPI / 90%~150%，保存后即时生效。
 
-        tk 字体以点为单位，缩放值改动后需重启程序才对全部已建控件生效，
-        因此这里明确提示，不做半途重排（避免字体/几何不一致）。
+        缩放链路分两半：tk scaling 改点字号（已有控件即时变大），
+        DesktopApp.apply_ui_scale 再同步窗口、侧栏、表格行高与当前页面几何。
         """
-        from desktop import theme as theme_mod
-
         win = Dialog(self.app, i18n.t("guide.scale.title"), 460, 240,
                      min_width=400, min_height=210, resizable=False)
         current = self.app.prefs.get("ui_scale", 1.0)
@@ -297,10 +295,9 @@ class GuideSection(Section):
 
         def save() -> None:
             idx = labels.index(choice.get())
-            self.app.save_pref("ui_scale", values[idx])
-            effect = theme_mod.apply_scale(self.app, values[idx])
+            effect = self.app.apply_ui_scale(values[idx])
             tip.set(i18n.t("guide.scale.saved", effect=effect))
-            self.app.after(400, win.destroy)
+            self.app.after(700, win.destroy)
 
         bar = win.actions()
         ttk.Button(bar, text=i18n.t("guide.scale.save"), style="Primary.TButton",

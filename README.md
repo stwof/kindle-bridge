@@ -593,6 +593,7 @@ pyinstaller "kindle-bridge-tts.spec"
 | 候选 | 许可 | 与本项目契合度 | 结论 |
 |---|---|---|---|
 | [ttkbootstrap](https://github.com/israel-dryer/ttkbootstrap) | MIT | **样式层**而非新框架：保留原生 `Treeview`/`Text`，`bootstyle="primary"` 一个关键字统一按钮/输入/表格/进度；内置明暗主题、主题化对话框与通知；纯 Python，仅需 Pillow | ✅ **选用** |
+| [Sun Valley ttk theme](https://github.com/rdbende/Sun-Valley-ttk-theme) | MIT | 2.5k+ stars、Fluent/Sun Valley 圆角控件与分段选择器，视觉参考（不引入依赖） | ✅ **借鉴设计语言** |
 | [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) | MIT | 圆角观感好，但没有原生 Treeview/Text 对等组件，需混用裸 tk 控件造成风格割裂；Canvas 绘制在 Windows 无抗锯齿 | ❌ 不采用 |
 | [PySide6 / Qt](https://github.com/PySide/PySide6) | LGPLv3 / 商业 | 控件最完整，但体积大、需重写全部界面、PyInstaller 打包复杂，违背「打包发布简单」 | ❌ 不采用 |
 | [pywebview / Electron](https://github.com/r0x0r/pywebview) | BSD / MIT | 本质仍是网页渲染，与「完全独立桌面程序、不依赖浏览器」的要求冲突 | ❌ 明确排除 |
@@ -601,6 +602,13 @@ pyinstaller "kindle-bridge-tts.spec"
 （卡片、标题、徽章、斑马纹表格）；界面代码只引用语义名或 `bootstyle`，颜色集中在色板。
 ttkbootstrap 默认会接管原生 tk 控件的 `bg`，因此主题层显式关闭该行为以保留自定义侧栏色。
 未安装该库时自动退回原生 `clam` 主题，程序仍可运行。
+
+**缩放与响应式**：字体以点为单位交给 `tk scaling`；侧栏、面板、表格行高、弹窗和封面位
+等像素几何统一走 `theme.px()` / 动态 `SPACE` token。窗口创建时先记录系统 DPI 再初始化主题，
+「跟随系统 DPI」因此能读到真实值；在「使用说明 → 界面缩放」保存后立即重排，无需重启。
+断点按逻辑宽度（物理像素 ÷ 缩放）触发：小于 1120 收窄侧栏，小于 920 改单行导航，
+阅读器在小于 1160 时自动收起两侧栏。视觉上把 Sun Valley 的分段选择器、层叠卡片和
+明确 hover/focus 态落成项目自己的组件，没有复制其源码或增加依赖。
 
 ## 设计取向
 

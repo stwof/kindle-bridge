@@ -31,7 +31,7 @@ from desktop.epubdoc import Chapter
 from desktop.ui.addbook import AddBookDialog
 from desktop.ui.base import Section
 from desktop.ui.components import (clear_tree, fit_columns, log, make_text,
-                                   make_tree, set_tree)
+                                   make_tree, segmented, set_tree)
 from desktop.ui.media import play_wav
 from desktop.ui.mixins.dictmix import DictionaryMixin
 from desktop.ui.mixins.settingsmix import SettingsMixin
@@ -88,17 +88,19 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
 
         body = tk.Frame(self.frame, bg=theme.BG)
         self.reader_body = body  # 外层页面背景保持全局浅色，只让卡片内部跟随主题
-        body.pack(fill="both", expand=True, padx=20, pady=(0, 18))
+        body.pack(fill="both", expand=True, padx=theme.px(20),
+                  pady=(0, theme.px(18)))
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(1, weight=1)
 
         # 工具栏固定为浅色 chrome：里面的 ttk 按钮用全局样式，若整条刷黑会
         # 出现「黑底章节条 + 浅色按钮」的割裂（深色主题截图实测）。
         toolbar = theme.card(body, style="Card.TFrame")
-        toolbar.grid(row=0, column=0, columnspan=3, sticky="ew", pady=(0, 10))
+        toolbar.grid(row=0, column=0, columnspan=3, sticky="ew",
+                     pady=(0, theme.px(10)))
         bar = tk.Frame(toolbar, bg=theme.CARD)
         self.toolbar_bar = bar
-        bar.pack(fill="x", padx=12, pady=9)
+        bar.pack(fill="x", padx=theme.px(12), pady=theme.px(9))
         self._tb_widgets: dict[str, tk.Widget] = {}
         self._tb_widgets["shelf"] = theme.button(
             bar, i18n.t("reader.shelf"), self.toggle_side_panels,
@@ -160,12 +162,13 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
 
         left = theme.card(body, style="Reader.Card.TFrame")
         self.left_panel = left
-        left.configure(width=230)
+        left.configure(width=theme.px(230))
         left.grid_propagate(False)  # 侧栏过宽会挤掉正文栏（Tk grid 不会压缩请求宽度）
-        left.grid(row=1, column=0, sticky="nsew", padx=(0, 10))
+        left.grid(row=1, column=0, sticky="nsew", padx=(0, theme.px(10)))
         left.grid_rowconfigure(2, weight=1)
         sf = tk.Frame(left, bg=theme.CARD)
-        sf.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 4))
+        sf.grid(row=0, column=0, sticky="ew", padx=theme.px(10),
+                pady=(theme.px(10), theme.px(4)))
         # 添加入口：读书界面可直接录入书籍信息，无需跳到别的页面或目录。
         # 风格与工具栏统一为 secondary outline；先 pack 右侧按钮再 pack 会
         # expand 的搜索框，否则搜索框先把空间吃光，把 "+" 挤到可视区外。
@@ -191,13 +194,14 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         self.shelf_view = self.app.prefs.get("shelf_view", "cover")
         self.shelf_sort_var = tk.StringVar(
             value=self.app.prefs.get("shelf_sort", "最近"))
-        self._view_chips: dict[str, tk.Label] = {}
-        for mode, text in (("cover", "封面"), ("list", "列表")):
-            lb = tk.Label(vf, text=text, font=theme.font(8, True), padx=7, pady=3,
-                          cursor="hand2")
-            lb.pack(side="left", padx=(0, 4))
-            lb.bind("<Button-1>", lambda _e, m=mode: self._set_shelf_view(m))
-            self._view_chips[mode] = lb
+        # Sun Valley 式分段控件：浅色轨道 + 白色选中片，明确 hover 反馈。
+        # 保留 _view_chips 的接口，既有测试与 _apply_shelf_view 无需改动。
+        seg, self._view_chips = segmented(
+            vf, [("封面", "cover"), ("列表", "list")], self.shelf_view,
+            self._set_shelf_view,
+            get_value=lambda: self.shelf_view,
+            refresh=self._apply_shelf_view)
+        seg.pack(side="left")
         self.sort_box = ttk.Combobox(vf, textvariable=self.shelf_sort_var,
                                      values=["最近", "书名", "作者", "进度"],
                                      state="readonly", width=4)
@@ -265,8 +269,8 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         self.reader_text = tk.Text(center, wrap="word", bd=0, relief="flat",
                                    width=10,  # 最小请求宽度，实际由 grid sticky 撑满
                                    font=(family, self.font_size, self.font_weight),
-                                   padx=self.page_margin, pady=28,
-                                   spacing1=4, spacing3=self.para_space,
+                                   padx=theme.px(self.page_margin), pady=theme.px(28),
+                                   spacing1=4, spacing3=theme.px(self.para_space),
                                    insertbackground=theme.PRIMARY)
         self.reader_text.grid(row=1, column=0, sticky="nsew")
         self.reader_scroll = ttk.Scrollbar(center, orient="vertical",
@@ -276,8 +280,8 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         # 第二页：双页模式使用；非双页时 grid_remove，避免抢走正文宽度
         self.reader_text2 = tk.Text(center, wrap="word", bd=0, relief="flat",
                                     width=10, font=(family, self.font_size, self.font_weight),
-                                    padx=self.page_margin, pady=28,
-                                    spacing1=4, spacing3=self.para_space,
+                                    padx=theme.px(self.page_margin), pady=theme.px(28),
+                                    spacing1=4, spacing3=theme.px(self.para_space),
                                     insertbackground=theme.PRIMARY, state="disabled")
         self.reader_text2.grid(row=1, column=2, sticky="nsew")
         self.reader_scroll2 = ttk.Scrollbar(center, orient="vertical",
@@ -302,22 +306,25 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         self.reader_busy = theme.Busy(center, "正在准备书籍…")
 
         # 章节迷你地图：按章节体量画整书密度条，点哪跳哪
-        self.mini_map = tk.Canvas(center, height=9, bd=0, highlightthickness=0,
+        self.mini_map = tk.Canvas(center, height=theme.px(9), bd=0,
+                                  highlightthickness=0,
                                   bg=theme.CARD, cursor="hand2")
-        self.mini_map.grid(row=2, column=0, columnspan=4, sticky="ew", padx=14,
-                           pady=(0, 2))
+        self.mini_map.grid(row=2, column=0, columnspan=4, sticky="ew",
+                           padx=theme.px(14), pady=(0, theme.px(2)))
         self.mini_map.bind("<Button-1>", self._on_mini_map_click)
         self.mini_map.bind("<Configure>", lambda _e: self._draw_mini_map())
         self._mini_spans: list[tuple[float, float]] = []
 
         status = tk.Frame(center, bg=theme.CARD)
-        status.grid(row=3, column=0, columnspan=4, sticky="ew", padx=14, pady=8)
+        status.grid(row=3, column=0, columnspan=4, sticky="ew",
+                    padx=theme.px(14), pady=theme.px(8))
         self.progress_label = tk.Label(status, text="0%", bg=theme.CARD,
                                        fg=theme.MUTED, font=theme.font(theme.SIZE["xs"]))
         self.progress_label.pack(side="left")
         self.chapter_scale = ttk.Scale(status, from_=0, to=1, orient="horizontal",
-                                       length=180, command=self._scrub_chapter)
-        self.chapter_scale.pack(side="left", padx=12)
+                                       length=theme.px(180),
+                                       command=self._scrub_chapter)
+        self.chapter_scale.pack(side="left", padx=theme.px(12))
         self.chapter_scale.bind("<ButtonRelease-1>", self._commit_chapter)
         self.status_label = tk.Label(status, text="", bg=theme.CARD,
                                      fg=theme.MUTED, font=theme.font(theme.SIZE["xs"]))
@@ -332,9 +339,9 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         except Exception:  # noqa: BLE001
             pass
         self.right_panel = right
-        right.configure(width=280)
+        right.configure(width=theme.px(280))
         right.grid_propagate(False)
-        right.grid(row=1, column=2, sticky="nsew", padx=(10, 0))
+        right.grid(row=1, column=2, sticky="nsew", padx=(theme.px(10), 0))
         self.side_tabs = right
         self.toc_tab, self.toc_tree = self._side_tree(right, "目录")
         self.bm_tab, self.bookmark_tree = self._side_tree(right, "书签")
@@ -946,8 +953,24 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
     # 沉浸/迷你地图/阅读统计方法见 ViewFeaturesMixin（desktop/ui/mixins/viewmix.py）
 
 
+    def on_scale_changed(self, _old: float, _new: float) -> None:
+        """缩放后同步阅读器的像素几何：边距、侧栏宽、封面位与分页测量。"""
+        for txt in (self.reader_text, self.reader_text2):
+            try:
+                txt.configure(padx=theme.px(self.page_margin), pady=theme.px(28),
+                              spacing3=theme.px(self.para_space))
+            except tk.TclError:  # pragma: no cover - 控件已销毁
+                pass
+        self.left_panel.configure(width=theme.px(230))
+        self.right_panel.configure(width=theme.px(280))
+        self.apply_theme()
+        if hasattr(self, "_paint_covers"):
+            self._paint_covers(getattr(self, "shelf_rows", []))
+        self.on_resize(self.app.winfo_width(), self.app.winfo_height())
+
     def on_resize(self, width: int, _height: int) -> None:
-        want = width < 1160
+        logical = width / max(0.1, float(getattr(self.app, "ui_scale", 1.0) or 1.0))
+        want = logical < 1160
         changed = want != self._compact
         if changed:
             self._compact = want

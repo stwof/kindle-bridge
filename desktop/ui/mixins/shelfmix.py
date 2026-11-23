@@ -111,11 +111,15 @@ class ShelfMixin:
         except (AttributeError, tk.TclError):
             return
         pal = self._tree_palette()
+        light = pal.get("panel") == theme.CARD
         for mode, lb in getattr(self, "_view_chips", {}).items():
             on = mode == self.shelf_view
             try:
-                lb.configure(bg=pal["selected"] if on else pal["panel"],
-                             fg=theme.PRIMARY if on else pal["muted"])
+                # 分段控件：选中片抬高一层（浅色主题纯白），未选中与轨道同色。
+                bg = (theme.WHITE if light else pal["selected"]) if on else (
+                    theme.SOFT_PRIMARY if light else pal["panel"])
+                lb.configure(bg=bg, fg=theme.PRIMARY if on else pal["muted"],
+                             highlightbackground=theme.BORDER if on else bg)
             except tk.TclError:
                 pass
         if cover:
@@ -162,15 +166,18 @@ class ShelfMixin:
     def _cover_card(self, book: dict, row: int, col: int, pal: dict) -> None:
         key = book.get("key") or ""
         cur = key == getattr(self, "key_current", "")
-        card = tk.Frame(self.cover_inner, bg=pal["panel"], highlightthickness=2,
+        card = tk.Frame(self.cover_inner, bg=pal["panel"],
+                        highlightthickness=theme.px(2),
                         highlightbackground=theme.PRIMARY if cur else pal["line"])
-        card.grid(row=row, column=col, padx=3, pady=3, sticky="n")
+        card.grid(row=row, column=col, padx=theme.px(3), pady=theme.px(3),
+                  sticky="n")
         self._cover_cards[key] = card
         self._cover_widgets.append(card)
 
         # 固定 92×124 的封面位：真实封面与占位同尺寸，两列行高保持一致
-        ph = tk.Frame(card, bg=pal["line"], width=92, height=124)
-        ph.pack(padx=4, pady=(4, 2))
+        ph = tk.Frame(card, bg=pal["line"], width=theme.px(92),
+                      height=theme.px(124))
+        ph.pack(padx=theme.px(4), pady=(theme.px(4), theme.px(2)))
         ph.pack_propagate(False)
         img = tk.Label(ph, text=(book.get("title") or "?")[:1], bg=pal["line"],
                        fg=pal["muted"], font=theme.font(20, True))
@@ -183,8 +190,9 @@ class ShelfMixin:
         title = book.get("title") or "未命名"
         short = title if len(title) <= 9 else title[:8] + "…"
         tl = tk.Label(card, text=short, bg=pal["panel"], fg=pal["fg"],
-                      font=theme.font(8), wraplength=92, justify="left", anchor="w")
-        tl.pack(fill="x", padx=6)
+                      font=theme.font(8), wraplength=theme.px(92),
+                      justify="left", anchor="w")
+        tl.pack(fill="x", padx=theme.px(6))
         self._cover_widgets.append(tl)
         self._cover_labels.append(tl)
 
@@ -264,7 +272,7 @@ class ShelfMixin:
                 if not lbl.winfo_exists() or getattr(lbl, "_kb_cover", False):
                     continue
                 im = Image.open(path).convert("RGB")
-                im.thumbnail((92, 124))
+                im.thumbnail((theme.px(92), theme.px(124)))
                 ph_img = ImageTk.PhotoImage(im)
             except Exception:  # noqa: BLE001 - 坏图退回占位
                 continue
