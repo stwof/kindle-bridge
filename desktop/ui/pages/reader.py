@@ -17,9 +17,11 @@ from tkinter import filedialog, messagebox, ttk
 try:
     import ttkbootstrap as ttkb
     from ttkbootstrap.toast import ToastNotification
+    from ttkbootstrap.tooltip import ToolTip
 except ImportError:
     ttkb = None
     ToastNotification = None
+    ToolTip = None
 
 from desktop import i18n
 from desktop import logs
@@ -38,8 +40,15 @@ from desktop.ui.mixins.viewmix import ViewFeaturesMixin
 from desktop.ui.utils import _fmt_size
 
 
-class ReaderSection(Section, DictionaryMixin, SettingsMixin, ShelfMixin,
-                    ThemeMixin, ViewFeaturesMixin):
+class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
+                    ViewFeaturesMixin, Section):
+    """阅读器页面。
+
+    基类 Section 必须放最后：它提供的是页面骨架与空钩子（on_show 等），
+    mixin 提供的才是要生效的重写。放前面会遮蔽 ShelfMixin 的 on_show /
+    on_shelf_changed —— 后果是书架永远不在切页时刷新，读书界面导入新书后
+    看不到它。其余方法各 mixin 与 Section 无重名，顺序调整不影响解析。
+    """
     key, title, subtitle = "reader", "阅读器", "NATIVE READER"
 
     def build(self) -> None:
@@ -103,29 +112,45 @@ class ReaderSection(Section, DictionaryMixin, SettingsMixin, ShelfMixin,
             bootstyle="secondary outline")
         self._tb_widgets["next"].pack(side="left")
         self.chapter_label = tk.Label(bar, text="未打开书籍", bg=theme.CARD,
-                                      fg=theme.MUTED, font=theme.font(10))
-        self.chapter_label.pack(side="left", padx=14)
+                                      fg=theme.MUTED,
+                                      font=theme.font(theme.SIZE["sm"]))
+        self.chapter_label.pack(side="left", padx=theme.SPACE["lg"])
+        # 工具栏统一为 secondary outline 风格 + 统一间距：此前加书签是实心
+        # primary、查词是 info 蓝，和其余描边按钮割裂。现在整条栏一种样式，
+        # 只有「加书签」保留 primary outline 作为主要动作的轻微强调。
         # side="right" 按 pack 先后从右往左排；先放重要动作，避免窄窗口被挤成 0 宽
+        gap = theme.SPACE["sm"]
         self._tb_widgets["bookmark"] = theme.button(
             bar, i18n.t("reader.bookmark"), self.add_bookmark,
-            bootstyle="primary")
-        self._tb_widgets["bookmark"].pack(side="right", padx=(4, 0))
+            bootstyle="primary outline")
+        self._tb_widgets["bookmark"].pack(side="right", padx=(gap, 0))
         self._tb_widgets["speak"] = theme.button(
             bar, i18n.t("reader.speak"), self.speak_page,
             bootstyle="secondary outline")
-        self._tb_widgets["speak"].pack(side="right", padx=4)
+        self._tb_widgets["speak"].pack(side="right", padx=gap)
         self._tb_widgets["dict"] = theme.button(
             bar, i18n.t("reader.dict"), self.focus_dictionary,
-            bootstyle="info outline")
-        self._tb_widgets["dict"].pack(side="right", padx=4)
+            bootstyle="secondary outline")
+        self._tb_widgets["dict"].pack(side="right", padx=gap)
         self._tb_widgets["settings"] = theme.button(
             bar, i18n.t("reader.settings"), self.open_settings,
             bootstyle="secondary outline")
-        self._tb_widgets["settings"].pack(side="right", padx=4)
-        theme.button(bar, "＋", self.font_up,
-                     bootstyle="secondary outline", width=3).pack(side="right", padx=2)
-        theme.button(bar, "−", self.font_down,
-                     bootstyle="secondary outline", width=3).pack(side="right", padx=2)
+        self._tb_widgets["settings"].pack(side="right", padx=gap)
+        # 字号按钮：− 在左、＋ 在右（符合从左到右的阅读顺序），统一 bootstyle
+        # 与间距；用 A-/A+ 而非全角符号，避免部分字体把 "＋" 渲染成方块。
+        self._tb_widgets["font_down"] = theme.button(
+            bar, "A-", self.font_down,
+            bootstyle="secondary outline", width=3)
+        self._tb_widgets["font_down"].pack(side="right", padx=gap)
+        self._tb_widgets["font_up"] = theme.button(
+            bar, "A+", self.font_up,
+            bootstyle="secondary outline", width=3)
+        self._tb_widgets["font_up"].pack(side="right", padx=gap)
+        if ToolTip is not None:
+            ToolTip(self._tb_widgets["font_down"],
+                    text=i18n.t("reader.font_down_tip"))
+            ToolTip(self._tb_widgets["font_up"],
+                    text=i18n.t("reader.font_up_tip"))
         # 变量仍保留，供设置面板与既有渲染逻辑复用
         self.layout_var = tk.StringVar(value=self.layout)
         self.theme_var = tk.StringVar(value=self.theme_name)
@@ -141,8 +166,19 @@ class ReaderSection(Section, DictionaryMixin, SettingsMixin, ShelfMixin,
         self.shelf_q = ttk.Entry(sf, width=12)
         self.shelf_q.pack(side="left", fill="x", expand=True, padx=(0, 4))
         self.shelf_q.bind("<KeyRelease>", lambda e: self._filter_shelf())
-        ttk.Button(sf, text="刷新", style="Ghost.TButton",
-                   command=self.refresh_shelf).pack(side="right")
+        # 添加入口：读书界面可直接把 EPUB/MOBI 加进书架，无需跳到投递页。
+        # 用紧凑的 "+" 按钮 + ToolTip，避免在 230px 侧栏里挤占搜索框。
+        self._add_btn = theme.button(
+            sf, "+", self.import_books, bootstyle="success outline", width=3)
+        self._add_btn.pack(side="right", padx=(2, 0))
+        if ToolTip is not None:
+            ToolTip(self._add_btn, text=i18n.t("reader.add_tip"))
+        self._refresh_btn = ttk.Button(
+            sf, text="↻", style="Ghost.TButton", width=3,
+            command=self.refresh_shelf)
+        self._refresh_btn.pack(side="right", padx=(theme.SPACE["xs"], 0))
+        if ToolTip is not None:
+            ToolTip(self._refresh_btn, text=i18n.t("reader.refresh_tip"))
 
         # 视图切换 + 排序：封面为默认视图，列表作为次要视图
         vf = tk.Frame(left, bg=theme.CARD)

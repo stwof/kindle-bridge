@@ -175,23 +175,49 @@ class SettingsMixin:
             self.app.after_cancel(self._page_job)
         self._page_job = self.app.after(90, self._commit_reading_prefs)
 
+    def _read_pref(self, name: str, attr: str, default, cast=None):
+        """读一个排版控件的值；控件不存在（设置面板未打开过）时回退到实例状态。
+
+        阅读器工具栏的 ＋/− 字号按钮会在用户从未打开设置面板时被调用，
+        此时 family_var / size_var 等还没有创建。此前这里无条件访问它们，
+        导致点击按钮抛 AttributeError、字号看似「没反应」。
+        """
+        var = getattr(self, name, None)
+        if var is not None:
+            try:
+                value = var.get()
+                return cast(value) if cast is not None else value
+            except (tk.TclError, ValueError, TypeError):  # noqa: BLE001
+                pass
+        return getattr(self, attr, default)
+
     def _commit_reading_prefs(self) -> None:
         reverse = {v: k for k, v in theme.FONT_STACKS.items()}
-        self.font_family = reverse.get(self.family_var.get(), "auto")
-        self.font_size = int(self.size_var.get())
-        self.font_weight = "bold" if self.weight_var.get() == "加粗" else "normal"
-        self.line_space = round(float(self.line_var.get()), 2)
-        self.para_space = int(self.para_var.get())
-        self.page_margin = int(self.margin_var.get())
-        self.first_indent = int(self.indent_var.get())
-        self.align = "center" if self.align_var.get() == "居中" else "left"
-        self.brightness = round(float(self.bright_var.get()), 2)
+        fam = self._read_pref("family_var", "font_family", "auto")
+        self.font_family = reverse.get(fam, self.font_family)
+        self.font_size = max(9, min(28,
+            int(self._read_pref("size_var", "font_size", 12, int))))
+        weight = self._read_pref("weight_var", "__missing__", None)
+        if weight is not None:
+            self.font_weight = "bold" if weight == "加粗" else "normal"
+        self.line_space = round(float(self._read_pref(
+            "line_var", "line_space", 1.5, float)), 2)
+        self.para_space = int(self._read_pref("para_var", "para_space", 10, int))
+        self.page_margin = int(self._read_pref("margin_var", "page_margin", 44, int))
+        self.first_indent = int(self._read_pref("indent_var", "first_indent", 0, int))
+        align = self._read_pref("align_var", "__missing__", None)
+        if align is not None:
+            self.align = "center" if align == "居中" else "left"
+        self.brightness = round(float(self._read_pref(
+            "bright_var", "brightness", 1.0, float)), 2)
+        mode = self._read_pref("mode_var", "__missing__", None)
         layout = {"滚动模式": "scroll", "单页模式": "page",
-                  "双页模式": "dual"}.get(self.mode_var.get(), "scroll")
+                  "双页模式": "dual"}.get(mode, self.layout)
         layout_changed = layout != self.layout
         self.layout = layout
         self.layout_var.set(layout)
-        self.theme_name = self.preset_var.get() if hasattr(self, "preset_var") else self.theme_var.get()
+        preset = self._read_pref("preset_var", "__missing__", None)
+        self.theme_name = preset if preset is not None else self.theme_name
         self.theme_var.set(self.theme_name)
         for key, val in (("reader_font_family", self.font_family),
                          ("reader_font_size", self.font_size),

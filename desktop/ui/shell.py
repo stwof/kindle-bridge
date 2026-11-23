@@ -309,7 +309,13 @@ class DesktopApp(ttkb.Window if ttkb else tk.Tk):
         """书架快照失效：把刷新调度回主线程，只刷当前可见页。
 
         多个 invalidate 连续触发（批量下载）时合并成一次，避免重复扫描。
+
+        Store.set() 也会广播（value 是刚写入的数据），但书架首次加载走的就是
+        set —— 那不是「书库变了」，必须忽略，否则它占住 120ms 去抖窗口会把
+        紧随其后的真实失效（导入/删除）吃掉，导致新书迟迟不显示。
         """
+        if value is not None:
+            return
         if self._shelf_refresh_job:
             return
         self._shelf_refresh_job = True

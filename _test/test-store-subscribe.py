@@ -81,9 +81,11 @@ def main() -> int:
         chk(calls["library"] > before["library"], "书库失效后当前页 library 收到刷新")
         chk(calls["reader"] == before["reader"], "非当前页 reader 不被打扰")
 
-        # 切到 reader：再次失效应刷 reader
+        # 切到 reader：再次失效应刷 reader。
+        # 先 pump 让切页触发的 on_show 异步加载与残留去抖 job 落定，
+        # 否则构造期/切页期的失效还占着 120ms 去抖窗口，会把本次失效吃掉。
         app.show("reader")
-        app.update()
+        pump(app)
         before = dict(calls)
         svc.invalidate_shelf()
         pump(app)

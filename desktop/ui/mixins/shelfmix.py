@@ -7,8 +7,11 @@ open_book/render 等「打开与排版」方法仍留在主文件，避免职责
 from __future__ import annotations
 
 import tkinter as tk
+from tkinter import filedialog
 
+from desktop import i18n
 from desktop import services as svc
+from desktop import store as store_mod
 from desktop import theme
 from desktop.ui.components import set_tree
 
@@ -16,22 +19,53 @@ from desktop.ui.components import set_tree
 class ShelfMixin:
     # ---------------- 数据 ----------------
     def on_show(self) -> None:
-        if not getattr(self, "shelf", []):
+        # 切回阅读器时按 store 版本号判断：书库在别的页面变了（导入/转换/
+        # 删除），这里必须重新拉一次，否则新加到 inbox 的书一直不显示。
+        if (not getattr(self, "shelf", [])
+                or getattr(self, "_shelf_ver", -1) != self._shelf_version()):
             self.load_shelf()
 
-    def on_shelf_changed(self) -> None:
-        """书库变了：在书架视图时重载；正在读书时不打扰（避免重排正文）。"""
-        if getattr(self, "doc", None) is not None:
-            return
-        for name in ("shelf_list_box", "shelf_cover_box"):
-            box = getattr(self, name, None)
-            if box is not None and box.winfo_manager():
-                self.load_shelf()
-                return
+    def _shelf_version(self) -> int:
+        try:
+            return store_mod.store().version(store_mod.ShelfStore.KEY)
+        except Exception:  # noqa: BLE001 - 版本号只用于优化，取不到就当变了
+            return -1
 
+    def on_shelf_changed(self) -> None:
+        """书库变了就重拉快照。
+
+        之前在「正在读书」时直接跳过，导致读书界面导入新书后左侧书架看不到。
+        现在只更新左侧列表/封面数据（load_shelf 不触碰正文排版），因此正在
+        读书时同样安全，书签/当前章/滚动位置都不受影响。
+        """
+        self.load_shelf()
+
+    def import_books(self) -> None:
+        """从读书界面直接添加书籍：选文件 → 复制进收书目录 → 刷新书架展示。"""
+        paths = filedialog.askopenfilenames(
+            title=i18n.t("reader.import.title"),
+            filetypes=[(i18n.t("reader.import.type"),
+                        "*.epub *.mobi *.azw *.azw3 *.prc")])
+        if not paths:
+            return
+
+        def done(made: list[str]) -> None:
+            # import_files 内部已 invalidate shelf。立即重拉（load_shelf 完成时
+            # 会记录最新版本号），不依赖订阅回调的 120ms 去抖时序。
+            self.load_shelf()
+            self.app.notify(
+                i18n.t("reader.import.ok", n=len(made)))
+
+        self.app.run_async(
+            lambda: svc.import_files(list(paths)), done,
+            lambda exc: self.app.notify(str(exc), True))
 
     def load_shelf(self) -> None:
-        self.app.run_async(svc.shelf, self._render_shelf)
+        def loaded(books: list[dict]) -> None:
+            self._render_shelf(books)
+            self._shelf_ver = self._shelf_version()
+
+        self.app.run_async(svc.shelf, loaded)
 
     def refresh_shelf(self) -> None:
         """用户点「刷新」时绕过快照缓存，强制重扫一次。"""
