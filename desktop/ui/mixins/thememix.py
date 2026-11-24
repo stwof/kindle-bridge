@@ -21,6 +21,15 @@ class ThemeMixin:
         if self.doc:
             self.render()
 
+    def _text_brightness(self) -> float:
+        """文字调光下限：背景可压到 0.55 护眼，文字不再同比变暗。
+
+        等比压暗时最低亮度正文对比度会跌到 ~4.1:1（低于 WCAG AA 4.5:1）。
+        文字止于 0.68 可把对比度拉回 ~6:1，同时背景照样压暗、不影响默认
+        亮度（1.0）下的视觉基线。
+        """
+        return max(getattr(self, "brightness", 1.0), 0.68)
+
     def _tree_palette(self) -> dict:
         """表格/标签页配色跟随当前阅读主题，避免夜间模式下残留白行。"""
         name = self.theme_var.get() if hasattr(self, "theme_var") else self.theme_name
@@ -30,11 +39,11 @@ class ThemeMixin:
         return {
             "even": panel,
             "odd": theme.mix(panel, line, 0.55),
-            "fg": self._dim(t["text"], self.brightness),
+            "fg": self._dim(t["text"], self._text_brightness()),
             "ok": theme.SUCCESS if name not in ("dark", "black") else "#86EFAC",
             "panel": panel,
             "line": line,
-            "muted": self._dim(t["muted"], self.brightness),
+            "muted": self._dim(t["muted"], self._text_brightness()),
             "bg": self._dim(t["app"], self.brightness),
             "selected": t["selected"],
         }
@@ -66,7 +75,7 @@ class ThemeMixin:
                             borderradius=theme.RADIUS["sm"])
             style.map("Reader.TNotebook.Tab",
                       background=[("selected", pal["panel"])],
-                      foreground=[("selected", theme.PRIMARY)])
+                      foreground=[("selected", theme.readable_fg(pal["panel"]))])
         except Exception:  # noqa: BLE001 - 主题元素缺失时保持全局样式
             pass
         # 阅读器内所有表格统一重刷斑马纹
@@ -75,7 +84,8 @@ class ThemeMixin:
             try:
                 tv.tag_configure("even", background=pal["even"], foreground=pal["fg"])
                 tv.tag_configure("odd", background=pal["odd"], foreground=pal["fg"])
-                tv.tag_configure("current", foreground=theme.PRIMARY,
+                tv.tag_configure("current",
+                                 foreground=theme.readable_fg(pal["selected"]),
                                  background=pal["selected"])
                 tv.tag_configure("needs", foreground=theme.WARNING,
                                  background=pal["even"])
@@ -156,9 +166,10 @@ class ThemeMixin:
         name = self.theme_var.get() if hasattr(self, "theme_var") else self.theme_name
         t = theme.READER_THEMES.get(name, theme.READER_THEMES["light"])
         bg = self._dim(t["bg"], self.brightness)
-        fg = self._dim(t["fg"], self.brightness)
-        heading = self._dim(t["heading"], self.brightness)
-        muted = self._dim(t["muted"], self.brightness)
+        tbg = self._text_brightness()
+        fg = self._dim(t["fg"], tbg)
+        heading = self._dim(t["heading"], tbg)
+        muted = self._dim(t["muted"], tbg)
         family = self._active_family
         weight = self.font_weight
         # 面板/表格/标签页与正文同步（仅阅读器，其他页面保持浅色）

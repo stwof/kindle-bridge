@@ -118,7 +118,8 @@ class ShelfMixin:
                 # 分段控件：选中片抬高一层（浅色主题纯白），未选中与轨道同色。
                 bg = (theme.WHITE if light else pal["selected"]) if on else (
                     theme.SOFT_PRIMARY if light else pal["panel"])
-                lb.configure(bg=bg, fg=theme.PRIMARY if on else pal["muted"],
+                lb.configure(bg=bg,
+                             fg=theme.readable_fg(bg) if on else pal["muted"],
                              highlightbackground=theme.BORDER if on else bg)
             except tk.TclError:
                 pass

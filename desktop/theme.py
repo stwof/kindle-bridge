@@ -170,6 +170,29 @@ def resolve(mode: str = "light") -> dict:
     }
 
 
+def readable_fg(bg: str) -> str:
+    """在给定背景上返回可读的强调前景色。
+
+    品牌靛蓝 PRIMARY 在浅底上对比度充足（~5:1），但压在深色选中底
+    （如 dark 主题的 sel=#1E40AF）上只有 ~1.4:1，几乎看不清。这里按
+    WCAG 相对亮度自动切换：深色底用亮靛蓝 #DBEAFE，浅色底沿用 PRIMARY。
+    选 #DBEAFE 而非 #C7D2FE 是为了在纯黑主题的深蓝选中底 #1D4ED8 上也
+    达到 5.5:1（#C7D2FE 只有 4.49:1，差一点不到 AA）。
+    用于目录高亮行、标签页选中态、分段控件等「底色随主题变化」的场景。
+    """
+    try:
+        r, g, b = (int(bg[i:i + 2], 16) for i in (1, 3, 5))
+
+        def _lin(c: int) -> float:
+            c = c / 255.0
+            return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+        lum = 0.2126 * _lin(r) + 0.7152 * _lin(g) + 0.0722 * _lin(b)
+        return "#DBEAFE" if lum < 0.35 else PRIMARY
+    except Exception:  # noqa: BLE001 - 非 #RRGGBB 时退回品牌色
+        return PRIMARY
+
+
 def font(size: int = SIZE["sm"], bold: bool = False, family: str = FONT_UI) -> tuple:
     """统一字体构造：字号默认走 token，避免各处写死数字。"""
     return (family, int(size), "bold" if bold else "normal")

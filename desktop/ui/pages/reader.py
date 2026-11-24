@@ -521,7 +521,8 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
                   for it, lv in zip(items, self.toc_levels)],
                  palette=self._tree_palette())
         pal = self._tree_palette()
-        self.toc_tree.tag_configure("current", foreground=theme.PRIMARY,
+        self.toc_tree.tag_configure("current",
+                                    foreground=theme.readable_fg(pal["selected"]),
                                     background=pal["selected"])
         self.toc_tree.tag_configure("sub", foreground=pal["muted"])
         # 自动字体按书的语言/正文决定，避免英文书被中文字体挤窄
