@@ -1,0 +1,216 @@
+{
+  "engine": "foliate-js@1.0.1",
+  "browser": "Edge (Chromium)",
+  "cases": [
+    {
+      "title": "唐诗三百首",
+      "sections": 3,
+      "pages": 50,
+      "perSection": [
+        {
+          "index": 0,
+          "pages": 3,
+          "ms": 1,
+          "chars": 0,
+          "charsPerPage": null,
+          "bytes": 603,
+          "linear": null
+        },
+        {
+          "index": 1,
+          "pages": 34,
+          "ms": 254,
+          "chars": 27813,
+          "charsPerPage": 818,
+          "bytes": 87138,
+          "linear": null
+        },
+        {
+          "index": 2,
+          "pages": 13,
+          "ms": 37,
+          "chars": 15242,
+          "charsPerPage": 1172,
+          "bytes": 20162,
+          "linear": null
+        }
+      ],
+      "maxSectionMs": 254,
+      "time": {
+        "fetch": 10,
+        "open": 36,
+        "init": 30,
+        "total": 1075
+      },
+      "cfi": "epubcfi(/6/4!/4/4[id00000],/1:3,/1:8)",
+      "cfiOk": true,
+      "cfiMs": 1,
+      "cfiText": "Title: 唐诗三百首 (Three ",
+      "textIndex": 1,
+      "viewport": {
+        "w": 640,
+        "h": 820
+      },
+      "textLength": 107903,
+      "label": "唐诗三百首（短章多）",
+      "file": "inbox/唐诗三百首.epub",
+      "bootMs": 113,
+      "wallMs": 1081,
+      "turn": {
+        "avgMs": 110,
+        "done": 10
+      },
+      "heapMB": 7.5
+    },
+    {
+      "title": "紅樓夢",
+      "sections": 13,
+      "pages": 988,
+      "perSection": [
+        {
+          "index": 0,
+          "pages": 3,
+          "ms": 1,
+          "chars": 0,
+          "charsPerPage": null,
+          "bytes": 603,
+          "linear": null
+        },
+        {
+          "index": 1,
+          "pages": 92,
+          "ms": 160,
+          "chars": 81407,
+          "charsPerPage": 885,
+          "bytes": 248830,
+          "linear": null
+        },
+        {
+          "index": 2,
+          "pages": 93,
+          "ms": 122,
+          "chars": 83291,
+          "charsPerPage": 896,
+          "bytes": 254660,
+          "linear": null
+        },
+        {
+          "index": 3,
+          "pages": 94,
+          "ms": 110,
+          "chars": 83388,
+          "charsPerPage": 887,
+          "bytes": 255137,
+          "linear": null
+        },
+        {
+          "index": 4,
+          "pages": 91,
+          "ms": 93,
+          "chars": 81349,
+          "charsPerPage": 894,
+          "bytes": 248981,
+          "linear": null
+        },
+        {
+          "index": 5,
+          "pages": 89,
+          "ms": 87,
+          "chars": 79252,
+          "charsPerPage": 890,
+          "bytes": 243043,
+          "linear": null
+        },
+        {
+          "index": 6,
+          "pages": 87,
+          "ms": 74,
+          "chars": 75612,
+          "charsPerPage": 869,
+          "bytes": 233422,
+          "linear": null
+        },
+        {
+          "index": 7,
+          "pages": 90,
+          "ms": 79,
+          "chars": 78984,
+          "charsPerPage": 878,
+          "bytes": 242467,
+          "linear": null
+        },
+        {
+          "index": 8,
+          "pages": 96,
+          "ms": 97,
+          "chars": 84445,
+          "charsPerPage": 880,
+          "bytes": 258985,
+          "linear": null
+        },
+        {
+          "index": 9,
+          "pages": 90,
+          "ms": 90,
+          "chars": 80436,
+          "charsPerPage": 894,
+          "bytes": 246106,
+          "linear": null
+        },
+        {
+          "index": 10,
+          "pages": 90,
+          "ms": 77,
+          "chars": 80450,
+          "charsPerPage": 894,
+          "bytes": 245431,
+          "linear": null
+        },
+        {
+          "index": 11,
+          "pages": 60,
+          "ms": 60,
+          "chars": 52722,
+          "charsPerPage": 879,
+          "bytes": 161251,
+          "linear": null
+        },
+        {
+          "index": 12,
+          "pages": 13,
+          "ms": 27,
+          "chars": 15240,
+          "charsPerPage": 1172,
+          "bytes": 20156,
+          "linear": null
+        }
+      ],
+      "maxSectionMs": 160,
+      "time": {
+        "fetch": 10,
+        "open": 21,
+        "init": 21,
+        "total": 3119
+      },
+      "cfi": "epubcfi(/6/4!/4/4[id00000],/1:3,/1:8)",
+      "cfiOk": true,
+      "cfiMs": 1,
+      "cfiText": "第一回　甄士隱夢幻識通靈　賈雨村風塵怀閨",
+      "textIndex": 1,
+      "viewport": {
+        "w": 640,
+        "h": 820
+      },
+      "textLength": 2659072,
+      "label": "红楼梦（48k 字单段极端章）",
+      "file": "inbox/紅樓夢 - Xueqin Cao.epub",
+      "bootMs": 415,
+      "wallMs": 3126,
+      "turn": {
+        "avgMs": 111,
+        "done": 10
+      },
+      "heapMB": 5.6
+    }
+  ]
+}

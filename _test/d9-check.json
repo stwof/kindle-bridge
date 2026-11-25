@@ -1,0 +1,17 @@
+{
+  "picked": "唐诗",
+  "card": {
+    "word": "唐诗",
+    "phonetic": "Táng shī",
+    "entries": [
+      "Tang poetry; a Tang poem"
+    ]
+  },
+  "checks": {
+    "双击选中了词": true,
+    "双击弹出词典卡片": true,
+    "释义非空": true
+  },
+  "pass": true,
+  "at": "2026-11-25T13:30:50.504Z"
+}

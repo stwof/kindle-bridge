@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self' blob: data:; script-src 'self'; style-src 'self' blob: 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; frame-src blob: data:; connect-src 'self' blob: data:;">
+<title>foliate-js 中文排版 PoC</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #fff; }
+  #stage { width: 640px; height: 820px; overflow: hidden; }
+  foliate-view { display: block; width: 640px; height: 820px; }
+</style>
+</head>
+<body>
+<div id="stage"><foliate-view id="view"></foliate-view></div>
+<script type="module" src="./poc.js"></script>
+</body>
+</html>

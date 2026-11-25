@@ -1,0 +1,31 @@
+{
+  "book": "tangshi",
+  "at": "2026-11-24T15:13:51.419Z",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+  "pages": 51,
+  "sections": 3,
+  "openMs": 27,
+  "initMs": 41,
+  "firstSectionMs": 0,
+  "medianSectionMs": 34,
+  "maxSectionMs": 67,
+  "perSection": [
+    {
+      "i": 0,
+      "ms": 0,
+      "pages": 3
+    },
+    {
+      "i": 1,
+      "ms": 67,
+      "pages": 34
+    },
+    {
+      "i": 2,
+      "ms": 34,
+      "pages": 14
+    }
+  ],
+  "cfiOk": true,
+  "cfi": "epubcfi(/6/4!/4/4[id00000],/1:3,/1:8)"
+}

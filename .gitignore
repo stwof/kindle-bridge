@@ -36,3 +36,9 @@ desktop.ini
 
 # 测试残留
 *.err
+
+# sidecar 打包中间产物与 externalBin 二进制（用 kb-core.spec + PyInstaller 生成）
+dist-sidecar/
+build-sidecar/
+app/src-tauri/binaries/
+build-sidecar/

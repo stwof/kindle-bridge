@@ -1,0 +1,33 @@
+{
+  "book": {
+    "key": "6a49d39d677f7b5b",
+    "title": "唐诗三百首"
+  },
+  "selected": "唐诗三百首 · 五言绝句 · 行",
+  "initial": {
+    "b": 0,
+    "a": 0
+  },
+  "afterAdd": {
+    "b": 1,
+    "a": 1
+  },
+  "afterReopen": {
+    "b": 1,
+    "a": 1
+  },
+  "afterDelete": {
+    "b": 0,
+    "a": 0
+  },
+  "checks": {
+    "初始为空": true,
+    "书签 +1": true,
+    "笔记 +1": true,
+    "重开后书签仍在": true,
+    "重开后笔记仍在": true,
+    "删除后归零": true
+  },
+  "pass": true,
+  "at": "2026-11-25T15:08:11.062Z"
+}

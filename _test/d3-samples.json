@@ -1,0 +1,230 @@
+{
+  "real": [
+    {
+      "title": "我們在這裡讀書，頭髮乾淨，裡面有人。",
+      "ext": ".txt",
+      "loc": "kb:OEBPS/chap0001.xhtml:0:0",
+      "ok": false,
+      "reason": "unsupported",
+      "snippet": ""
+    },
+    {
+      "title": "杜甫诗集",
+      "ext": ".epub",
+      "loc": "kb:OEBPS/chap0002.xhtml:0:0",
+      "ok": false,
+      "reason": "href-not-found",
+      "snippet": ""
+    },
+    {
+      "title": "我們在這裡讀書，頭髮乾淨，裡面有人。",
+      "ext": ".txt",
+      "loc": "kb:OEBPS/chap0001.xhtml:0:0",
+      "ok": false,
+      "reason": "unsupported",
+      "snippet": ""
+    },
+    {
+      "title": "我們在這裡讀書，頭髮乾淨，裡面有人。",
+      "ext": ".txt",
+      "loc": "kb:OEBPS/chap0001.xhtml:0:0",
+      "ok": false,
+      "reason": "unsupported",
+      "snippet": ""
+    },
+    {
+      "title": "论语",
+      "ext": ".epub",
+      "loc": "kb:OEBPS/chap0018.xhtml:0:0",
+      "ok": true,
+      "reason": "",
+      "snippet": "微子篇"
+    },
+    {
+      "title": "紅樓夢",
+      "ext": ".epub",
+      "loc": "kb:OEBPS/2878037014660817796_24264-0-0.txt.xhtml:29:0",
+      "ok": true,
+      "reason": "",
+      "snippet": "話說鳳姐和寶玉回家，見過眾人．寶玉先便回明賈母秦"
+    },
+    {
+      "title": "唐诗三百首",
+      "ext": ".epub",
+      "loc": "kb:OEBPS/611932306938809847_52323-0-0.txt.xhtml:32:0",
+      "ok": true,
+      "reason": "",
+      "snippet": "043\n長干行\n作者：李白\n妾髮初覆額，\n折花門"
+    }
+  ],
+  "samples": [
+    {
+      "title": "杜甫诗集",
+      "loc": "kb:OEBPS/chap0001.xhtml:0:0",
+      "ok": true,
+      "snippet": "秋雨叹三首 二",
+      "blocks": 23,
+      "reason": ""
+    },
+    {
+      "title": "杜甫诗集",
+      "loc": "kb:OEBPS/chap0231.xhtml:25:0",
+      "ok": true,
+      "snippet": "水槛",
+      "blocks": 510,
+      "reason": ""
+    },
+    {
+      "title": "杜甫诗集",
+      "loc": "kb:OEBPS/chap0445.xhtml:181:0",
+      "ok": true,
+      "snippet": "寄高三十五詹事",
+      "blocks": 223,
+      "reason": ""
+    },
+    {
+      "title": "杜甫诗集",
+      "loc": "kb:OEBPS/chap0756.xhtml:491:0",
+      "ok": true,
+      "snippet": "暂往白帝复还东屯",
+      "blocks": 590,
+      "reason": ""
+    },
+    {
+      "title": "杜甫诗集",
+      "loc": "kb:OEBPS/chap1111.xhtml:326:0",
+      "ok": true,
+      "snippet": "客居逢自出，为别几凄然。——李之芳",
+      "blocks": 327,
+      "reason": ""
+    },
+    {
+      "title": "论语",
+      "loc": "kb:OEBPS/chap0001.xhtml:0:0",
+      "ok": true,
+      "snippet": "学而篇",
+      "blocks": 17,
+      "reason": ""
+    },
+    {
+      "title": "论语",
+      "loc": "kb:OEBPS/chap0006.xhtml:8:0",
+      "ok": true,
+      "snippet": "季康子问：“仲由可使从政也与？”子曰：“由也果，",
+      "blocks": 31,
+      "reason": ""
+    },
+    {
+      "title": "论语",
+      "loc": "kb:OEBPS/chap0010.xhtml:17:0",
+      "ok": true,
+      "snippet": "厩焚，子退朝，曰：“伤人乎？”不问马。",
+      "blocks": 28,
+      "reason": ""
+    },
+    {
+      "title": "论语",
+      "loc": "kb:OEBPS/chap0014.xhtml:38:0",
+      "ok": true,
+      "snippet": "子路宿于石门，晨门曰：“奚自？”子路曰：“自孔氏",
+      "blocks": 45,
+      "reason": ""
+    },
+    {
+      "title": "论语",
+      "loc": "kb:OEBPS/chap0020.xhtml:3:0",
+      "ok": true,
+      "snippet": "孔子曰：“不知命，无以为君子也；不知礼，无以立也",
+      "blocks": 4,
+      "reason": ""
+    },
+    {
+      "title": "紅樓夢",
+      "loc": "kb:OEBPS/2878037014660817796_24264-0-0.txt.xhtml:0:0",
+      "ok": true,
+      "snippet": "The Project Gutenberg eB",
+      "blocks": 36,
+      "reason": ""
+    },
+    {
+      "title": "紅樓夢",
+      "loc": "kb:OEBPS/2878037014660817796_24264-0-5.txt.xhtml:18:0",
+      "ok": true,
+      "snippet": "————————————————————————",
+      "blocks": 123,
+      "reason": ""
+    },
+    {
+      "title": "紅樓夢",
+      "loc": "kb:OEBPS/2878037014660817796_24264-0-6.txt.xhtml:16:0",
+      "ok": true,
+      "snippet": "眾姬妾丫鬟媳婦已是烏壓壓跪了一地，陪笑求說：“二",
+      "blocks": 78,
+      "reason": ""
+    },
+    {
+      "title": "紅樓夢",
+      "loc": "kb:OEBPS/2878037014660817796_24264-0-8.txt.xhtml:12:0",
+      "ok": true,
+      "snippet": "第九十四回 宴海棠賈母賞花妖 失寶玉通靈知奇禍",
+      "blocks": 35,
+      "reason": ""
+    },
+    {
+      "title": "紅樓夢",
+      "loc": "kb:OEBPS/2878037014660817796_24264-0-11.txt.xhtml:50:0",
+      "ok": true,
+      "snippet": "This website includes in",
+      "blocks": 51,
+      "reason": ""
+    },
+    {
+      "title": "唐诗三百首",
+      "loc": "kb:OEBPS/611932306938809847_52323-0-0.txt.xhtml:0:0",
+      "ok": true,
+      "snippet": "The Project Gutenberg eB",
+      "blocks": 76,
+      "reason": ""
+    },
+    {
+      "title": "唐诗三百首",
+      "loc": "kb:OEBPS/611932306938809847_52323-0-0.txt.xhtml:32:0",
+      "ok": true,
+      "snippet": "043\n長干行\n作者：李白\n妾髮初覆額，\n折花門",
+      "blocks": 76,
+      "reason": ""
+    },
+    {
+      "title": "唐诗三百首",
+      "loc": "kb:OEBPS/611932306938809847_52323-0-0.txt.xhtml:63:0",
+      "ok": true,
+      "snippet": "妝成祇是薰香坐。\n城中相識盡繁華，\n日夜經過趙李",
+      "blocks": 76,
+      "reason": ""
+    },
+    {
+      "title": "唐诗三百首",
+      "loc": "kb:OEBPS/611932306938809847_52323-0-1.txt.xhtml:18:0",
+      "ok": true,
+      "snippet": "1.E.5. Do not copy, disp",
+      "blocks": 51,
+      "reason": ""
+    },
+    {
+      "title": "唐诗三百首",
+      "loc": "kb:OEBPS/611932306938809847_52323-0-1.txt.xhtml:50:0",
+      "ok": true,
+      "snippet": "This website includes in",
+      "blocks": 51,
+      "reason": ""
+    }
+  ],
+  "totals": {
+    "real_total": 7,
+    "real_epub_ok": 3,
+    "real_epub_total": 4,
+    "real_txt_unsupported": 3,
+    "samples_total": 20,
+    "samples_ok": 20
+  }
+}

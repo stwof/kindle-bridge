@@ -1,0 +1,55 @@
+{
+  "target": {
+    "key": "14a81ebd7211eb1e",
+    "title": "把电子书拖到这个文件夹里，或者直接拖到网页的虚线上",
+    "size": 2680
+  },
+  "first": {
+    "book": "14a81ebd7211eb1e",
+    "title": "把电子书拖到这个文件夹里，或者直接拖到网页的虚线上",
+    "sections": 1,
+    "pages": 4,
+    "openMs": 21,
+    "initMs": 24,
+    "resumed": false,
+    "startCfi": null,
+    "migrated": false,
+    "migrateKind": null,
+    "migrateSnippet": "",
+    "migrateFrom": "",
+    "migrateMs": 0,
+    "ensureMs": 14,
+    "converted": true,
+    "cached": false,
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+  },
+  "second": {
+    "book": "14a81ebd7211eb1e",
+    "title": "把电子书拖到这个文件夹里，或者直接拖到网页的虚线上",
+    "sections": 1,
+    "pages": 6,
+    "openMs": 11,
+    "initMs": 30,
+    "resumed": false,
+    "startCfi": null,
+    "migrated": false,
+    "migrateKind": null,
+    "migrateSnippet": "",
+    "migrateFrom": "",
+    "migrateMs": 0,
+    "ensureMs": 4,
+    "converted": true,
+    "cached": true,
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+  },
+  "checks": {
+    "首次完成转换": true,
+    "转换后能渲染": true,
+    "首次转换 < 3000ms": true,
+    "第二次命中缓存": true,
+    "第二次转换 < 300ms": true,
+    "第二次仍能渲染": true
+  },
+  "pass": true,
+  "at": "2026-11-24T23:42:27.985Z"
+}

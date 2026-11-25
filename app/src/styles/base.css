@@ -1,0 +1,348 @@
+/* 基础层：reset、外壳、导航、通用控件与反馈组件。页面专属样式在 pages.css。 */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---- 顶栏 ---- */
+.topbar {
+  height: 54px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+  background: var(--sidebar);
+  color: #f8fafc;
+}
+
+.logo {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-md);
+  background: var(--primary);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  letter-spacing: 0.02em;
+}
+
+.brand {
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.back {
+  margin-left: auto;
+  background: transparent;
+  border: 1px solid #334155;
+  color: var(--border);
+  padding: 7px 12px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-md);
+}
+
+.back:hover {
+  border-color: var(--muted);
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 32px;
+}
+
+.content-reader {
+  overflow: hidden;
+  padding: 0;
+}
+
+/* ---- 导航（分组） ---- */
+.topnav {
+  height: 42px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.nav-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 10px;
+}
+
+.nav-label {
+  font-size: var(--fs-xs);
+  color: var(--faint);
+  margin-right: 2px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.topnav a {
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-size: var(--fs-md);
+  color: var(--text-soft);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.topnav a:hover {
+  background: var(--hover);
+}
+
+.topnav a.on {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 500;
+}
+
+/* ---- 排版 ---- */
+h1 {
+  font-size: 26px;
+  margin: 0 0 8px;
+  letter-spacing: -0.01em;
+  font-weight: 500;
+}
+
+h2 {
+  font-size: 18px;
+  margin: 0 0 6px;
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: var(--fs-base);
+  margin: 0;
+  line-height: 1.6;
+}
+
+.eyebrow {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.14em;
+  color: var(--primary);
+  font-weight: 500;
+  margin: 0 0 6px;
+}
+
+/* 二级小标题（笔记分组 / 指南等共用） */
+.sub-head,
+.hl-group h2 {
+  font-size: 15px;
+  margin: 18px 0 0;
+  font-weight: 500;
+}
+
+.hl-group h2 .muted {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+/* ---- 通用控件 ---- */
+.search {
+  width: 220px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font: inherit;
+  font-size: var(--fs-base);
+  background: var(--card);
+  color: var(--text);
+}
+
+.search:focus {
+  outline: none;
+  border-color: #a5b4fc;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+.badge {
+  font-size: var(--fs-sm);
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-line);
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+}
+
+/* 小按钮：工具条与阅读面板共用一套 */
+.mini,
+.marks-actions button {
+  border: 1px solid var(--border);
+  background: var(--soft);
+  border-radius: var(--r-md);
+  padding: 7px 12px;
+  font: inherit;
+  font-size: var(--fs-md);
+  cursor: pointer;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.mini:hover,
+.marks-actions button:hover {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+}
+
+.marks-actions button {
+  flex: 1;
+  padding: 8px 0;
+  font-size: var(--fs-sm);
+}
+
+.mini.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.mini.primary:hover {
+  background: var(--primary-strong);
+}
+
+.mini:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---- 反馈组件 ---- */
+.error-box {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-line);
+  border-radius: var(--r-xl);
+  padding: 18px;
+}
+
+.error-box pre {
+  font-size: var(--fs-sm);
+  color: #991b1b;
+  white-space: pre-wrap;
+}
+
+.ghost {
+  margin-top: 10px;
+  background: transparent;
+  border: 1px solid #fca5a5;
+  color: var(--danger);
+  padding: 7px 12px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-md);
+}
+
+.empty-state {
+  margin-top: 18px;
+  padding: 28px;
+  border: 1px dashed var(--border);
+  border-radius: var(--r-xl);
+  color: var(--faint);
+  font-size: var(--fs-md);
+  text-align: center;
+  background: var(--card);
+}
+
+.result-line {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--fs-sm);
+  color: var(--ok);
+}
+
+.result-line.bad {
+  color: var(--danger);
+}
+
+.footnote {
+  margin-top: 22px;
+  font-size: var(--fs-sm);
+  color: var(--faint);
+}
+
+.footnote code {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+/* ---- 布局杂项 ---- */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.head-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.check-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.check-row strong {
+  font-size: var(--fs-base);
+  font-weight: 500;
+  display: block;
+}
+
+.inline-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--fs-md);
+  color: var(--muted);
+}

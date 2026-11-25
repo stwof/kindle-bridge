@@ -1,0 +1,30 @@
+{
+  "deliver": {
+    "name": "唐诗三百首.epub",
+    "line": "路线 clean · 输出 SendToKindle · 成功 1 本"
+  },
+  "tts": {
+    "options": [
+      "中文 · 标准女声（Baker / Tacotron2）（未下载）",
+      "中文 · 清晰女声（Baker / Tacotron2-DCA）（未下载）",
+      "多语 · YourTTS（含中文，可换说话人）（未下载）",
+      "英文 · LJSpeech（女声）（未下载）"
+    ],
+    "note": "Coqui 模型首次使用会自动下载（约 40 MB），之后离线可用；当前音色尚未下载。",
+    "synthEnabled": false
+  },
+  "freebooks": {
+    "count": 35,
+    "first": "唐诗三百首",
+    "meta": "佚名 · 古登堡 · 下载 2412"
+  },
+  "checks": {
+    "投递有结果": true,
+    "TTS 音色 ≥ 3": true,
+    "TTS 有未下载提示": true,
+    "合成按钮可用（文本为空时禁用属正常）": true,
+    "公版书有结果": true
+  },
+  "pass": true,
+  "at": "2026-11-25T13:01:40.180Z"
+}

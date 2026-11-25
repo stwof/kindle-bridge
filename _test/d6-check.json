@@ -1,0 +1,33 @@
+{
+  "book": {
+    "key": "6a49d39d677f7b5b",
+    "title": "唐诗三百首"
+  },
+  "selected": "行宫",
+  "hit": {
+    "word": "行宫",
+    "phonetic": "xíng gōng",
+    "entries": [
+      "temporary imperial residence"
+    ],
+    "miss": "",
+    "src": "CC-CEDICT"
+  },
+  "missProbe": {
+    "word": "唐诗三百首",
+    "phonetic": "Táng shī Sān bǎi Shǒu",
+    "entries": [
+      "Three Hundred Tang Poems, an anthology collected around 1763 by Sun Zhu 孫誅|孙诛[Sun1 Zhu1]"
+    ],
+    "miss": "",
+    "src": "CC-CEDICT"
+  },
+  "checks": {
+    "面板出现且词正确": true,
+    "有拼音": true,
+    "有释义条目": true,
+    "来源是词典": true
+  },
+  "pass": true,
+  "at": "2026-11-25T15:08:36.075Z"
+}

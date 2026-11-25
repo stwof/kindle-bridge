@@ -1,0 +1,40 @@
+{
+  "shelf": {
+    "count": 60,
+    "ms": 139
+  },
+  "first": {
+    "book": "167770508967f280",
+    "title": "杜甫诗集",
+    "sections": 1175,
+    "pages": 3,
+    "openMs": 119,
+    "initMs": 48,
+    "resumed": false,
+    "startCfi": null,
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+  },
+  "second": {
+    "book": "167770508967f280",
+    "title": "杜甫诗集",
+    "sections": 1175,
+    "pages": 3,
+    "openMs": 79,
+    "initMs": 23,
+    "resumed": true,
+    "startCfi": "epubcfi(/6/2!/4,/2,/10/1:23)",
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+  },
+  "savedCfi": "epubcfi(/6/2!/4,/2,/10/1:23)",
+  "checks": {
+    "书架数量 ≥ 50": true,
+    "书架加载 < 1000ms": true,
+    "首次打开 < 1000ms": true,
+    "首次未恢复旧进度（旧格式 kb:）": true,
+    "第二次恢复进度": true,
+    "恢复位置一致": true,
+    "第二次仍能渲染": true
+  },
+  "pass": true,
+  "at": "2026-11-24T15:24:22.667Z"
+}

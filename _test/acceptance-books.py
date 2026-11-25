@@ -452,12 +452,17 @@ def main() -> int:
             reader.open_book(epub_books[0]["key"])
             pump(app, 70)
             def grab(name):
-                # 用窗口真实位置裁剪：硬编码坐标在 hdpi 下会偏移，把桌面内容截进来
+                # 用窗口真实位置裁剪：硬编码坐标在 hdpi 下会偏移，把桌面内容截进来。
+                # 先置顶再截，避免被其他常驻窗口（预览面板等）遮挡，截成别人的画面。
+                app.attributes("-topmost", True)
+                app.lift()
+                app.focus_force()
+                pump(app, 6)
                 app.update_idletasks()
                 x, y = app.winfo_rootx(), app.winfo_rooty()
                 w, h = app.winfo_width(), app.winfo_height()
-                ImageGrab.grab().crop((x, y, x + w, y + h)).save(
-                    os.path.join(SHOT_DIR, name))
+                ImageGrab.grab(all_screens=True).crop(
+                    (x, y, x + w, y + h)).save(os.path.join(SHOT_DIR, name))
             # 书架封面视图（默认）+ 列表视图各取一张
             reader._set_shelf_view("cover")
             reader._filter_shelf()

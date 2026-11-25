@@ -1,0 +1,179 @@
+{
+  "kb": [
+    {
+      "_debug": {
+        "cwd": "D:\\WorkBuddy\\kindle-bridge",
+        "exe": "D:\\WorkBuddy\\kindle-bridge\\.venv\\Scripts\\python.exe",
+        "hit": true,
+        "shelf": 60
+      },
+      "chapter": "第 1 部分",
+      "ext": ".txt",
+      "key": "6252c054cbe42c7c",
+      "loc": "kb:OEBPS/chap0001.xhtml:0:0",
+      "percent": 0,
+      "title": "我們在這裡讀書，頭髮乾淨，裡面有人。"
+    },
+    {
+      "_debug": {
+        "cwd": "D:\\WorkBuddy\\kindle-bridge",
+        "exe": "D:\\WorkBuddy\\kindle-bridge\\.venv\\Scripts\\python.exe",
+        "hit": true,
+        "shelf": 60
+      },
+      "chapter": "秋雨叹三首 三",
+      "ext": ".epub",
+      "key": "966b1577d49c616a",
+      "loc": "kb:OEBPS/chap0002.xhtml:0:0",
+      "percent": 0.08,
+      "title": "杜甫诗集"
+    },
+    {
+      "_debug": {
+        "cwd": "D:\\WorkBuddy\\kindle-bridge",
+        "exe": "D:\\WorkBuddy\\kindle-bridge\\.venv\\Scripts\\python.exe",
+        "hit": true,
+        "shelf": 60
+      },
+      "chapter": "第 1 部分",
+      "ext": ".txt",
+      "key": "d0bf8f44e4eb18bc",
+      "loc": "kb:OEBPS/chap0001.xhtml:0:0",
+      "percent": 0,
+      "title": "我們在這裡讀書，頭髮乾淨，裡面有人。"
+    },
+    {
+      "_debug": {
+        "cwd": "D:\\WorkBuddy\\kindle-bridge",
+        "exe": "D:\\WorkBuddy\\kindle-bridge\\.venv\\Scripts\\python.exe",
+        "hit": true,
+        "shelf": 60
+      },
+      "chapter": "第 1 部分",
+      "ext": ".txt",
+      "key": "e4295c4504621b69",
+      "loc": "kb:OEBPS/chap0001.xhtml:0:0",
+      "percent": 0,
+      "title": "我們在這裡讀書，頭髮乾淨，裡面有人。"
+    },
+    {
+      "_debug": {
+        "cwd": "D:\\WorkBuddy\\kindle-bridge",
+        "exe": "D:\\WorkBuddy\\kindle-bridge\\.venv\\Scripts\\python.exe",
+        "hit": true,
+        "shelf": 60
+      },
+      "chapter": "微子篇",
+      "ext": ".epub",
+      "key": "b4a89667d6537377",
+      "loc": "kb:OEBPS/chap0018.xhtml:0:0",
+      "percent": 92.11,
+      "title": "论语"
+    },
+    {
+      "_debug": {
+        "cwd": "D:\\WorkBuddy\\kindle-bridge",
+        "exe": "D:\\WorkBuddy\\kindle-bridge\\.venv\\Scripts\\python.exe",
+        "hit": true,
+        "shelf": 60
+      },
+      "chapter": "The Project Gutenberg eBook of 紅樓夢",
+      "ext": ".epub",
+      "key": "5bc6a962c3c71881",
+      "loc": "kb:OEBPS/2878037014660817796_24264-0-0.txt.xhtml:29:0",
+      "percent": 5.97,
+      "title": "紅樓夢"
+    },
+    {
+      "_debug": {
+        "cwd": "D:\\WorkBuddy\\kindle-bridge",
+        "exe": "D:\\WorkBuddy\\kindle-bridge\\.venv\\Scripts\\python.exe",
+        "hit": true,
+        "shelf": 60
+      },
+      "chapter": "第 1 章",
+      "ext": ".epub",
+      "key": "8183dffcd6b12041",
+      "loc": "kb:OEBPS/611932306938809847_52323-0-0.txt.xhtml:32:0",
+      "percent": 25.2,
+      "title": "唐诗三百首"
+    }
+  ],
+  "results": [
+    {
+      "key": "966b1577d49c616a",
+      "title": "杜甫诗集",
+      "oldLoc": "kb:OEBPS/chap0002.xhtml:0:0",
+      "migrated": true,
+      "kind": "fraction",
+      "snippet": "",
+      "cfi": "epubcfi(/6/2)",
+      "ms": 215,
+      "resumed": true
+    },
+    {
+      "key": "b4a89667d6537377",
+      "title": "论语",
+      "oldLoc": "kb:OEBPS/chap0018.xhtml:0:0",
+      "migrated": true,
+      "kind": "exact",
+      "snippet": "微子篇",
+      "cfi": "epubcfi(/6/36!/4/2,/1:0,/1:3)",
+      "ms": 82,
+      "resumed": true
+    },
+    {
+      "key": "5bc6a962c3c71881",
+      "title": "紅樓夢",
+      "oldLoc": "kb:OEBPS/2878037014660817796_24264-0-0.txt.xhtml:29:0",
+      "migrated": true,
+      "kind": "exact",
+      "snippet": "話說鳳姐和寶玉回家，見過眾人．寶玉先便回明賈母秦",
+      "cfi": "epubcfi(/6/4!/4/44[id00020],/1:0,/1:24)",
+      "ms": 523,
+      "resumed": true
+    },
+    {
+      "key": "8183dffcd6b12041",
+      "title": "唐诗三百首",
+      "oldLoc": "kb:OEBPS/611932306938809847_52323-0-0.txt.xhtml:32:0",
+      "migrated": true,
+      "kind": "exact",
+      "snippet": "043\n長干行\n作者：李白\n妾髮初覆額，\n折花門",
+      "cfi": "epubcfi(/6/4!/4/50[id00023],/1:0,/1:24)",
+      "ms": 195,
+      "resumed": true
+    }
+  ],
+  "txtCheck": [
+    {
+      "title": "我們在這裡讀書，頭髮乾淨，裡面有人。",
+      "ok": false,
+      "reason": "unsupported"
+    },
+    {
+      "title": "我們在這裡讀書，頭髮乾淨，裡面有人。",
+      "ok": false,
+      "reason": "unsupported"
+    },
+    {
+      "title": "我們在這裡讀書，頭髮乾淨，裡面有人。",
+      "ok": false,
+      "reason": "unsupported"
+    }
+  ],
+  "summary": {
+    "exact": 3,
+    "fraction": 1,
+    "failed": 0
+  },
+  "checks": {
+    "所有 EPUB 都完成迁移（精确或降级）": true,
+    "精确迁移 ≥ 3/4": true,
+    "每条迁移都产出 CFI": true,
+    "TXT 全部降级为 unsupported": true,
+    "迁移耗时 < 1500ms/本": true
+  },
+  "pass": true,
+  "at": "2026-11-24T15:38:22.550Z"
+}

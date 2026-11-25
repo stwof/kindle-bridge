@@ -1,0 +1,179 @@
+// 阅读页组装层：状态都在这里，逻辑在 reader/ 下的 hooks 里。
+import { useRef, useState } from "react";
+import type { BookMeta } from "../lib/core";
+import { useDict } from "./reader/useDict";
+import { useMarks, type MarksTab } from "./reader/useMarks";
+import { useReaderRuntime } from "./reader/useReaderRuntime";
+import type { Runtime } from "./reader/types";
+import { DictCard } from "./reader/DictCard";
+
+type BookRef = { key: string; title: string };
+
+export default function Reader({ book }: { book: BookRef }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<any>(null);
+  const [status, setStatus] = useState("准备中…");
+  const [error, setError] = useState("");
+  const [meta, setMeta] = useState<BookMeta | null>(null);
+  const [rt, setRt] = useState<Runtime | null>(null);
+  const [percent, setPercent] = useState(0);
+  const [savedAt, setSavedAt] = useState("");
+  const [tab, setTab] = useState<MarksTab>("bookmarks");
+  const [marksMsg, setMarksMsg] = useState("");
+
+  const dict = useDict(viewRef, setMarksMsg);
+  const marks = useMarks(book.key, viewRef, setTab, setMarksMsg);
+
+  useReaderRuntime(book.key, hostRef, viewRef, {
+    onStatus: setStatus,
+    onError: setError,
+    onMeta: setMeta,
+    onPercent: setPercent,
+    onSaved: setSavedAt,
+    onRuntime: setRt,
+    onDoc: dict.onDocReady,
+  });
+
+  return (
+    <div className="reader-page">
+      <div className="reader-stage">
+        <div className="reader-host" ref={hostRef} />
+        {!rt && !error && <div className="reader-loading">{status}</div>}
+        {error && (
+          <div className="reader-error">
+            <b>打开失败</b>
+            <pre>{error}</pre>
+          </div>
+        )}
+      </div>
+
+      <aside className="reader-panel">
+        <p className="eyebrow">READER</p>
+        <h2>{meta?.title || book.title}</h2>
+        <p className="muted">{meta?.author || "未知作者"}</p>
+
+        {rt ? (
+          <dl>
+            <dt>节数</dt>
+            <dd>{rt.sections}</dd>
+            <dt>当前页数</dt>
+            <dd>{rt.pages}</dd>
+            {rt.ensureMs > 0 && (
+              <>
+                <dt>格式转换</dt>
+                <dd>
+                  {rt.ensureMs} ms{rt.cached ? " · 缓存" : ""}
+                </dd>
+              </>
+            )}
+            <dt>解析</dt>
+            <dd>{rt.openMs} ms</dd>
+            <dt>首屏</dt>
+            <dd>{rt.initMs} ms</dd>
+            <dt>进度</dt>
+            <dd>{percent.toFixed(1)}%</dd>
+            <dt>恢复位置</dt>
+            <dd>
+              {rt.migrated
+                ? rt.migrateKind === "exact"
+                  ? "旧进度已迁移"
+                  : "按百分比迁移"
+                : rt.resumed
+                  ? "已恢复"
+                  : "从头开始"}
+            </dd>
+          </dl>
+        ) : (
+          <p className="muted">{status}</p>
+        )}
+
+        <p className="hint">
+          {savedAt ? `进度已保存 ${savedAt}` : "翻页后自动保存进度"}
+          <br />
+          {rt?.migrateSnippet
+            ? `迁移片段：${rt.migrateSnippet}`
+            : rt?.startCfi
+              ? `CFI ${rt.startCfi.slice(0, 28)}…`
+              : "尚无 CFI"}
+        </p>
+
+        <div className="marks">
+          <div className="marks-actions">
+            <button onClick={marks.addBookmark}>☆ 书签</button>
+            <button onClick={marks.addNote}>✎ 笔记</button>
+            <button onClick={dict.lookupSelection}>⌕ 查词</button>
+          </div>
+
+          {dict.dictLoading && <p className="marks-msg">查词中…</p>}
+
+          {dict.dict && (
+            <DictCard
+              dict={dict.dict}
+              dictWord={dict.dictWord}
+              onClose={dict.closeDict}
+              onLookup={dict.doLookup}
+            />
+          )}
+
+          <div className="marks-tabs">
+            <button
+              className={tab === "bookmarks" ? "on" : ""}
+              onClick={() => setTab("bookmarks")}
+            >
+              书签 {marks.bookmarks.length}
+            </button>
+            <button
+              className={tab === "annots" ? "on" : ""}
+              onClick={() => setTab("annots")}
+            >
+              笔记 {marks.annots.length}
+            </button>
+          </div>
+
+          {marksMsg && <p className="marks-msg">{marksMsg}</p>}
+
+          <ul className="marks-list">
+            {tab === "bookmarks" &&
+              marks.bookmarks.map((b) => (
+                <li key={b.id}>
+                  <button className="del" onClick={() => marks.removeBookmark(b.id)}>
+                    ×
+                  </button>
+                  <button className="jump" onClick={() => marks.jumpTo(b.cfi)}>
+                    {b.excerpt || b.chapter || "书签"}
+                  </button>
+                  <div className="meta">
+                    {b.chapter}
+                    {b.created_at
+                      ? ` · ${new Date(b.created_at * 1000).toLocaleString()}`
+                      : ""}
+                  </div>
+                </li>
+              ))}
+
+            {tab === "annots" &&
+              marks.annots.map((a) => (
+                <li key={a.id}>
+                  <button className="del" onClick={() => marks.removeAnnotation(a.id)}>
+                    ×
+                  </button>
+                  <button className="jump" onClick={() => marks.jumpTo(a.cfi)}>
+                    {a.text}
+                  </button>
+                  {a.note && <div className="meta">{a.note}</div>}
+                  <div className="meta">{a.chapter}</div>
+                </li>
+              ))}
+
+            {tab === "bookmarks" && marks.bookmarks.length === 0 && (
+              <li className="empty">还没有书签</li>
+            )}
+            {tab === "annots" && marks.annots.length === 0 && (
+              <li className="empty">选中正文后点「✎ 笔记」</li>
+            )}
+          </ul>
+        </div>
+      </aside>
+    </div>
+  );
+}

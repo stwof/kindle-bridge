@@ -1,0 +1,16 @@
+{
+  "book": "8183dffcd6b12041",
+  "title": "唐诗三百首",
+  "sections": 3,
+  "pages": 75,
+  "openMs": 16,
+  "initMs": 138,
+  "resumed": true,
+  "startCfi": "epubcfi(/6/4!/4,/44[id00020]/1:115,/54[id00025]/1:148)",
+  "migrated": false,
+  "migrateKind": null,
+  "migrateSnippet": "",
+  "migrateFrom": "epubcfi(/6/4!/4,/44[id00020]/1:115,/54[id00025]/1:148)",
+  "migrateMs": 0,
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+}

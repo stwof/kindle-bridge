@@ -1,0 +1,15 @@
+{
+  "candidate": "D:\\WorkBuddy\\kindle-bridge\n\n61 本书 · 20 条进度 · 1 条书签 · 0 条笔记\n导入",
+  "cards": 61,
+  "wizardBefore": 1,
+  "wizardAfter": 0,
+  "shelfText": "共 61 本 · 数据来自本地核心（Python sidecar）",
+  "checks": {
+    "首启出现迁移向导": true,
+    "检测到旧版书架": true,
+    "导入后书架非空": true,
+    "导入后向导消失": true
+  },
+  "pass": true,
+  "at": "2026-11-25T14:44:52.028Z"
+}

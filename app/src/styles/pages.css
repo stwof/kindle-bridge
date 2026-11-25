@@ -1,0 +1,638 @@
+/* 页面层：书架 / 阅读器 / 面板 / 工具页专属样式。通用控件在 base.css。 */
+
+/* ---- 书架 ---- */
+.library {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.library-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.book-card {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 12px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.book-card:hover {
+  border-color: var(--primary-line);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.book-spine {
+  width: 56px;
+  border-radius: var(--r-md);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.spine-title {
+  color: #fff;
+  font-size: 22px;
+  font-weight: 500;
+  opacity: 0.95;
+}
+
+.book-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.book-body strong {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ext {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  background: var(--hover);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.ext.warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.book-card[data-openable="0"] {
+  opacity: 0.62;
+}
+
+.book-card[data-openable="0"]:hover {
+  opacity: 0.9;
+}
+
+.progress-text {
+  font-size: var(--fs-sm);
+  color: var(--primary);
+}
+
+.progress-bar {
+  height: 3px;
+  background: var(--primary-soft);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.progress-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: var(--r-pill);
+}
+
+/* ---- 阅读器 ---- */
+.reader-page {
+  display: flex;
+  height: 100%;
+  background: #eef1f6;
+}
+
+.reader-stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  position: relative;
+  padding: 22px;
+  overflow: hidden;
+}
+
+.reader-host {
+  width: min(680px, 100%);
+  height: 100%;
+  max-height: 880px;
+  background: var(--card);
+  border-radius: var(--r-sm);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.16);
+  overflow: hidden;
+  flex: 0 1 auto;
+}
+
+.reader-host foliate-view {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.reader-loading,
+.reader-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 246, 250, 0.86);
+  font-size: var(--fs-base);
+  color: var(--text-soft);
+  gap: 8px;
+  padding: 24px;
+}
+
+.reader-error pre {
+  max-width: 560px;
+  white-space: pre-wrap;
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}
+
+.reader-panel {
+  width: 300px;
+  flex: 0 0 auto;
+  background: var(--card);
+  border-left: 1px solid var(--border);
+  padding: 24px 22px;
+  overflow: auto;
+}
+
+.reader-panel dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px 12px;
+  margin: 18px 0;
+  font-size: var(--fs-base);
+}
+
+.reader-panel dt {
+  color: var(--muted);
+}
+
+.reader-panel dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.hint {
+  margin-top: 18px;
+  font-size: var(--fs-sm);
+  color: var(--faint);
+  line-height: 1.6;
+  border-top: 1px dashed var(--border);
+  padding-top: 12px;
+}
+
+/* ---- 阅读面板：书签 / 笔记 ---- */
+.marks {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+.marks-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.marks-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+
+.marks-tabs button {
+  flex: 1;
+  padding: 5px 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.marks-tabs button.on {
+  color: var(--primary-strong);
+  border-bottom-color: #6366f1;
+}
+
+.marks-msg {
+  font-size: var(--fs-sm);
+  color: var(--warn);
+  margin: 6px 0;
+}
+
+.marks-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 230px;
+  overflow: auto;
+}
+
+.marks-list li {
+  position: relative;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 8px 26px 8px 10px;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
+.marks-list li.empty {
+  background: transparent;
+  border-style: dashed;
+  color: var(--faint);
+  text-align: center;
+  padding: 12px 8px;
+  font-size: var(--fs-sm);
+}
+
+.marks-list .jump {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--fs-md);
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.marks-list .jump:hover {
+  color: var(--primary-strong);
+}
+
+.marks-list .meta {
+  color: var(--faint);
+  font-size: var(--fs-xs);
+  margin-top: 3px;
+}
+
+.marks-list .del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  border: none;
+  background: none;
+  color: #cbd5e1;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.marks-list .del:hover {
+  color: #ef4444;
+}
+
+/* ---- 阅读面板：查词卡片 ---- */
+.dict-card {
+  position: relative;
+  margin: 10px 0 4px;
+  padding: 10px 26px 8px 10px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-line);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
+.dict-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dict-head strong {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  color: var(--primary-deep);
+}
+
+.dict-head .phonetic {
+  font-size: var(--fs-sm);
+  color: #6366f1;
+}
+
+.dict-entries {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: #1e293b;
+}
+
+.dict-entries li {
+  margin: 2px 0;
+}
+
+.dict-miss {
+  margin-top: 6px;
+  color: var(--warn);
+  font-size: var(--fs-md);
+}
+
+.dict-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dict-suggest button {
+  border: 1px solid var(--primary-line);
+  background: var(--card);
+  border-radius: var(--r-sm);
+  padding: 2px 8px;
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  color: var(--primary-strong);
+}
+
+.dict-src {
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: #818cf8;
+}
+
+.dict-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  border: none;
+  background: none;
+  color: #a5b4fc;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.dict-close:hover {
+  color: var(--primary-strong);
+}
+
+/* ---- 概览 / 笔记 / 生词等面板页 ---- */
+.panel {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.panel-head {
+  margin-bottom: 18px;
+}
+
+.panel-note {
+  margin: 14px 0 0;
+  font-size: var(--fs-md);
+  color: var(--muted);
+  line-height: 1.7;
+  background: var(--soft);
+  border-left: 3px solid var(--primary-line);
+  padding: 10px 12px;
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stat-label {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.stat strong {
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-unit {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.item-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.item-list li {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 12px 14px;
+}
+
+.item-list li p {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: 1.6;
+}
+
+.item-list .meta {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: var(--faint);
+}
+
+/* ---- 指南 ---- */
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.guide-grid section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 16px;
+}
+
+.guide-grid h2 {
+  font-size: var(--fs-lg);
+  margin: 0 0 6px;
+  font-weight: 500;
+}
+
+/* ---- 朗读 / 导出 / 投递工具页 ---- */
+.voice-input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 12px;
+  font: inherit;
+  font-size: var(--fs-base);
+  line-height: 1.7;
+  resize: vertical;
+  background: var(--card);
+}
+
+.voice-bar,
+.deliver-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.deliver-bar {
+  margin: 14px 0;
+}
+
+.export-bar {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.voice-bar select,
+.deliver-bar select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: var(--fs-md);
+  background: var(--card);
+}
+
+.voice-bar select {
+  max-width: 320px;
+}
+
+.voice-audio {
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* ---- 首启迁移 ---- */
+.migrate-card {
+  margin: 20px 0 8px;
+  padding: 20px;
+  border: 1px solid var(--primary-line);
+  background: linear-gradient(180deg, var(--primary-soft), #fff);
+  border-radius: 14px;
+}
+
+.migrate-head h2 {
+  margin: 2px 0 6px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.migrate-head .muted {
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  margin: 0;
+}
+
+.migrate-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.migrate-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 10px 12px;
+}
+
+.migrate-list .path {
+  margin: 0;
+  font-size: var(--fs-md);
+  word-break: break-all;
+}
+
+.migrate-manual {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.migrate-manual input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: var(--fs-md);
+}
+
+.migrate-skip {
+  margin-top: 10px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-md);
+  cursor: pointer;
+  text-decoration: underline;
+}

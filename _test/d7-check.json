@@ -1,0 +1,73 @@
+{
+  "pages": [
+    {
+      "name": "dashboard",
+      "ok": true,
+      "errors": 0,
+      "heading": "概览"
+    },
+    {
+      "name": "notes",
+      "ok": true,
+      "errors": 0,
+      "heading": "笔记与摘录"
+    },
+    {
+      "name": "vocab",
+      "ok": true,
+      "errors": 0,
+      "heading": "生词本"
+    },
+    {
+      "name": "deliver",
+      "ok": true,
+      "errors": 0,
+      "heading": "投递"
+    },
+    {
+      "name": "convert",
+      "ok": true,
+      "errors": 0,
+      "heading": "转换"
+    },
+    {
+      "name": "export",
+      "ok": true,
+      "errors": 0,
+      "heading": "导出"
+    },
+    {
+      "name": "freebooks",
+      "ok": true,
+      "errors": 0,
+      "heading": "公版书"
+    },
+    {
+      "name": "voice",
+      "ok": true,
+      "errors": 0,
+      "heading": "朗读"
+    },
+    {
+      "name": "guide",
+      "ok": true,
+      "errors": 0,
+      "heading": "使用指南"
+    }
+  ],
+  "firstName": "唐诗三百首.epub",
+  "convertResult": "已生成 唐诗三百首.conv.epub",
+  "exportCount": 61,
+  "exportBtnDisabled": true,
+  "voiceSelectCount": 3,
+  "checks": {
+    "9 个页面均能打开": true,
+    "无错误框": true,
+    "转换链路有结果": true,
+    "导出页有书可选": true,
+    "未选书时导出禁用": true,
+    "朗读页有语音选项或提示": true
+  },
+  "pass": true,
+  "at": "2026-11-25T12:53:26.827Z"
+}

@@ -1,0 +1,220 @@
+{
+  "scenes": [
+    {
+      "file": "S01-desktop-4k-overview.png",
+      "label": "4K 桌面全景（应用最大化）",
+      "window": "3840x2054",
+      "ui_scale": 1.0,
+      "page": "reader",
+      "full_desktop": true,
+      "size": [
+        1920,
+        1080
+      ]
+    },
+    {
+      "file": "S02-laptop-1366x768.png",
+      "label": "笔记本 1366x768",
+      "window": "1366x768",
+      "ui_scale": 1.0,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        1366,
+        768
+      ]
+    },
+    {
+      "file": "S03-phone-430x932.png",
+      "label": "手机比例竖屏（窄窗模拟·浅色）",
+      "window": "430x932",
+      "ui_scale": 1.0,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        430,
+        932
+      ]
+    },
+    {
+      "file": "S04-phone-430x932-dark.png",
+      "label": "手机比例竖屏（窄窗模拟·深色）",
+      "window": "430x932",
+      "ui_scale": 1.0,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        430,
+        932
+      ]
+    },
+    {
+      "file": "S05-tablet-768x1024.png",
+      "label": "平板竖屏 768x1024",
+      "window": "768x1024",
+      "ui_scale": 1.0,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        768,
+        1024
+      ]
+    },
+    {
+      "file": "S13-phone-immersive.png",
+      "label": "手机比例竖屏 + 沉浸阅读（浅色）",
+      "window": "430x932",
+      "ui_scale": 1.0,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        430,
+        932
+      ]
+    },
+    {
+      "file": "S14-phone-immersive-dark.png",
+      "label": "手机比例竖屏 + 沉浸阅读（深色）",
+      "window": "430x932",
+      "ui_scale": 1.0,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        430,
+        932
+      ]
+    },
+    {
+      "file": "S06-ui-scale-125.png",
+      "label": "界面缩放 125%（浅色）",
+      "window": "1600x1025",
+      "ui_scale": 1.25,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        1600,
+        1025
+      ]
+    },
+    {
+      "file": "S07-ui-scale-150.png",
+      "label": "界面缩放 150%（深色）",
+      "window": "1920x1230",
+      "ui_scale": 1.5,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        1920,
+        1230
+      ]
+    },
+    {
+      "file": "S08-add-book-dialog.png",
+      "label": "产品内「添加书籍」录入弹窗",
+      "window": "1280x820",
+      "ui_scale": 1.0,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        1280,
+        820
+      ]
+    },
+    {
+      "file": "S09-page-dashboard.png",
+      "label": "总览页",
+      "window": "1280x820",
+      "ui_scale": 1.0,
+      "page": "dashboard",
+      "full_desktop": false,
+      "size": [
+        1280,
+        820
+      ]
+    },
+    {
+      "file": "S10-page-library.png",
+      "label": "书库页",
+      "window": "1280x820",
+      "ui_scale": 1.0,
+      "page": "library",
+      "full_desktop": false,
+      "size": [
+        1280,
+        820
+      ]
+    },
+    {
+      "file": "S11-page-notes.png",
+      "label": "笔记与生词页",
+      "window": "1280x820",
+      "ui_scale": 1.0,
+      "page": "notes",
+      "full_desktop": false,
+      "size": [
+        1280,
+        820
+      ]
+    },
+    {
+      "file": "S15-page-guide.png",
+      "label": "使用说明页",
+      "window": "1280x820",
+      "ui_scale": 1.0,
+      "page": "guide",
+      "full_desktop": false,
+      "size": [
+        1280,
+        820
+      ]
+    },
+    {
+      "file": "S16-page-freebooks.png",
+      "label": "公版书库页",
+      "window": "1280x820",
+      "ui_scale": 1.0,
+      "page": "freebooks",
+      "full_desktop": false,
+      "size": [
+        1280,
+        820
+      ]
+    },
+    {
+      "file": "S12-dark-low-brightness.png",
+      "label": "深色主题 + 最低亮度 0.55",
+      "window": "1280x820",
+      "ui_scale": 1.0,
+      "page": "reader",
+      "full_desktop": false,
+      "size": [
+        1280,
+        820
+      ]
+    }
+  ],
+  "errors": [],
+  "shots": [
+    "S00-device-collage.png",
+    "S01-desktop-4k-overview.png",
+    "S02-laptop-1366x768.png",
+    "S03-phone-430x932.png",
+    "S04-phone-430x932-dark.png",
+    "S05-tablet-768x1024.png",
+    "S06-ui-scale-125.png",
+    "S07-ui-scale-150.png",
+    "S08-add-book-dialog.png",
+    "S09-page-dashboard.png",
+    "S10-page-library.png",
+    "S11-page-notes.png",
+    "S12-dark-low-brightness.png",
+    "S13-phone-immersive.png",
+    "S14-phone-immersive-dark.png",
+    "S15-page-guide.png",
+    "S16-page-freebooks.png"
+  ],
+  "book": {
+    "title": "唐诗三百首",
+    "shelf_total": 60
+  }
+}

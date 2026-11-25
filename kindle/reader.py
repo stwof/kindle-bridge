@@ -500,13 +500,15 @@ def _txt_to_epub(path: str) -> dict:
 
     out = _cache_out(path)
     try:
-        if not _fresh(path, out):
+        cached = _fresh(path, out)
+        if not cached:
             made = epub_mod.build_epub(title, author, chapters, out)
             if not made.get("ok"):
                 return {"ok": False, "error": made.get("error") or "打包 EPUB 失败"}
     except Exception as ex:                                # noqa: BLE001
         return {"ok": False, "error": f"打包 EPUB 失败：{ex}"}
-    return {"ok": True, "path": out, "encoding": enc, "converted": True}
+    return {"ok": True, "path": out, "encoding": enc,
+            "converted": True, "cached": cached}
 
 
 def _mobi_to_epub(path: str) -> dict:

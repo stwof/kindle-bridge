@@ -1,0 +1,15 @@
+{
+  "h1": "书架",
+  "muted": "共 61 本 · 数据来自本地核心（Python sidecar）",
+  "cards": 61,
+  "wizard": 0,
+  "errors": 0,
+  "expect": 61,
+  "checks": {
+    "页面正常渲染": true,
+    "无错误框": true,
+    "书架数量符合预期": true
+  },
+  "pass": true,
+  "at": "2026-11-25T15:12:22.395Z"
+}

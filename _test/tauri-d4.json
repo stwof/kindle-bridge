@@ -1,0 +1,19 @@
+{
+  "book": "fbb024504d80c351",
+  "title": "唐诗三百首",
+  "sections": 3,
+  "pages": 3,
+  "openMs": 7,
+  "initMs": 18,
+  "resumed": false,
+  "startCfi": null,
+  "migrated": false,
+  "migrateKind": null,
+  "migrateSnippet": "",
+  "migrateFrom": "",
+  "migrateMs": 0,
+  "ensureMs": 0,
+  "converted": false,
+  "cached": false,
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+}
