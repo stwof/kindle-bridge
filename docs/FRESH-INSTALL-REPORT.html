@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Kindle Bridge · 全新环境安装走查报告</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #eef1f5; color: #1f2430;
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+    font-size: 10.5pt; line-height: 1.45;
+  }
+  .paper {
+    width: 210mm; min-height: 297mm; margin: 16px auto; padding: 12mm;
+    background: #fff; box-shadow: 0 4px 24px rgba(23,32,54,.12);
+  }
+  h1 { font-size: 18pt; margin: 0 0 2mm; color: #16213e; letter-spacing: .3px; }
+  .sub { color: #667085; font-size: 9pt; margin-bottom: 5mm; }
+  .verdict {
+    background: #edf8f1; border: 1px solid #b6dfc6; border-left: 4px solid #16834a;
+    border-radius: 5px; padding: 3mm 4mm; margin-bottom: 4mm;
+  }
+  .verdict b { color: #12683d; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 4mm; }
+  .box { border: 1px solid #e2e6ec; border-radius: 5px; padding: 3mm 4mm; background: #fbfcfe; }
+  h2 { font-size: 11pt; margin: 0 0 2mm; color: #2c3e5e; }
+  h2 span { font-size: 8.5pt; font-weight: normal; color: #98a2b3; margin-left: 2mm; }
+  ol, ul { margin: 0; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  th, td { border: 1px solid #e2e6ec; padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f4f6fa; color: #344054; font-weight: 600; }
+  td.num { width: 8mm; text-align: center; color: #667085; }
+  .ok { color: #12683d; font-weight: 600; white-space: nowrap; }
+  .tag { display: inline-block; background: #eef2ff; color: #3b5bdb; border-radius: 3px;
+         padding: 0 1.5mm; font-size: 8pt; margin-right: 1mm; }
+  .sec { margin-bottom: 4mm; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 8.5pt;
+         background: #f4f6fa; padding: 0 1mm; border-radius: 2px; }
+  pre { background: #f7f8fb; border: 1px solid #e2e6ec; border-radius: 4px;
+        padding: 2mm 3mm; margin: 0; font-size: 8.5pt; line-height: 1.4; }
+  .foot { border-top: 1px solid #e2e6ec; margin-top: 4mm; padding-top: 2mm;
+          font-size: 8pt; color: #98a2b3; display: flex; justify-content: space-between; }
+  @media print { body { background: #fff; } .paper { margin: 0; box-shadow: none; } }
+</style>
+</head>
+<body>
+<div class="paper">
+  <h1>Kindle Bridge · 全新环境安装走查报告</h1>
+  <div class="sub">2026-11-26 · 提交前验收 · Tauri v2 POC（Windows 11 / NSIS 安装包 15.31 MiB）· 结论已随提交 d2ad5b6 推送 main</div>
+
+  <div class="verdict">
+    <b>结论：通过。</b> 用当前代码重打 sidecar 并重建安装包，在应用数据目录天然不存在的真机全新环境完成
+    <b>安装 → 首启 → 放书阅读 → 重启 → 卸载</b>闭环：首启 <b>9/9</b>、放书后 <b>12/12</b>，重启数据保留，卸载清除安装目录／快捷方式／卸载注册表三项且用户数据保留。
+    走查暴露并修复 <b>5 个只在安装版运行时出现的缺陷</b>；默认安装包仍不联网、不弹更新窗、不启端口，"暂不发布"现状未变。
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <h2>走查方法<span>不是复用旧产物</span></h2>
+      <ol>
+        <li><code>pyinstaller kb-core.spec</code> 重打 sidecar，替换 binaries 中的 exe；</li>
+        <li><code>npm run tauri build</code> 重建 15.31 MiB 安装包；</li>
+        <li>静默装到 <code>_test/_fresh-install</code>，先核对 <code>%APPDATA%\com.kindlebridge.app</code> 不存在；</li>
+        <li>带 CDP 9222 启动，Playwright 脚本 <code>fresh-install-check.mjs</code> 做 DOM 断言。</li>
+      </ol>
+    </div>
+    <div class="box">
+      <h2>证据<span>全部留存</span></h2>
+      <ul>
+        <li><code>_test/_fresh-shots/check-0.json</code>：pass 9 / fail 0；<code>check-1.json</code>：pass 12 / fail 0；</li>
+        <li>截图：library-0 / library-1 / reader / dict / smtp-panel / update-card（同目录）；</li>
+        <li>卸载后数据移至 <code>appdata-final/</code>，应用数据目录恢复为走查前的不存在状态；</li>
+        <li>63 本旧书的迁移探测命中时点「先跳过」，等价无旧数据用户；迁移链路另在 §14 验证。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>走查结果<span>4 个阶段全通过</span></h2>
+    <table>
+      <tr><th>阶段</th><th>断言范围</th><th>结果</th></tr>
+      <tr><td>首启（0 本）</td><td>迁移向导跳过 / 空书架 / 导航四组 / 更新卡片 / SMTP 面板 / 控制台无错误</td><td class="ok">9/9 通过</td></tr>
+      <tr><td>放书后（1 本）</td><td>书架 1 本 / 开书 / blob iframe 中文正文 / 双击查词卡片 / 更新与 SMTP 复验 / 控制台</td><td class="ok">12/12 通过</td></tr>
+      <tr><td>重启</td><td>书架 1 本与 <code>bookshelf/progress.json</code> 保留，无重新迁移打扰</td><td class="ok">通过</td></tr>
+      <tr><td>卸载 <code>/S</code></td><td>安装目录、开始菜单快捷方式、HKCU 卸载项全部清除；<code>%APPDATA%</code> 数据保留</td><td class="ok">通过</td></tr>
+    </table>
+  </div>
+
+  <div class="sec">
+    <h2>抓到并修掉的 5 个缺陷<span>静态构建 / 单测全绿，但安装版真机暴露</span></h2>
+    <table>
+      <tr><th class="num">#</th><th>现象</th><th>根因</th><th>修复</th></tr>
+      <tr><td class="num">1</td><td>安装版 <code>deliver.smtp</code> 模块缺失</td><td><code>mailer.py</code> 延迟 import，PyInstaller 静态分析漏扫</td><td>spec 加 <code>hiddenimports=["kindle.mailer"]</code>；重打后返回业务错误而非 ModuleNotFoundError</td></tr>
+      <tr><td class="num">2</td><td><b>安装版启动直接崩溃</b></td><td>注册 updater 插件但 conf 缺 <code>plugins.updater</code>，配置读成 null 反序列化失败</td><td>预置 <code>{ pubkey:"", endpoints:[] }</code>；确认空 pubkey 不在启动时验签</td></tr>
+      <tr><td class="num">3</td><td>「检查更新」报 <code>not allowed by ACL</code></td><td>Tauri v2 权限未授权插件命令</td><td>capabilities 加 <code>updater:default</code> / <code>process:default</code></td></tr>
+      <tr><td class="num">4</td><td>「检查更新」报无 endpoints</td><td>插件抛错而非按原假设返回 null</td><td><code>checkForUpdate()</code> 把「未配置」类错误归一为 null，UI 进入「未启用」态，其它错误照抛</td></tr>
+      <tr><td class="num">5</td><td>打开 EPUB 后样式被 CSP 拦截</td><td>foliate-js 用 <code>blob:</code> 注入样式表</td><td><code>csp</code> / <code>devCsp</code> 的 <code>style-src</code>、<code>font-src</code> 放行 <code>blob:</code></td></tr>
+    </table>
+    <div style="font-size:8.5pt;color:#475467;margin-top:1.5mm">
+      顺带修正：<code>build-updater.mjs</code> 配置补丁层级改为 <code>plugins.updater</code>（原写顶层，启用时会静默失效）；<code>.gitignore</code> 路径对齐到 <code>_test/_updater-config.json</code>。
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <h2>验收脚本自身的坑<span>非产品缺陷，但会造假结果</span></h2>
+      <ul>
+        <li>正文在 blob iframe 内、首屏是 SVG 封面；只读主文档 <code>innerText</code> 会假通过 → 改读 iframe <code>textContent</code> 并确认连续中文；</li>
+        <li>方向键翻页尚未接入 → 直接调 <code>window.__readerView.next()</code> 翻页后派发 <code>dblclick</code> 验查词。</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h2>边界与遗留<span>如实记录</span></h2>
+      <ul>
+        <li>updater 默认不启用，点检查仅显示「未启用」；无新增端口或后台联网；</li>
+        <li>真实 SMTP 发信待用户提供邮箱凭据后实测（本轮为打桩验证）；</li>
+        <li>OV/EV 代码签名证书需本人完成 CA 验证与支付；</li>
+        <li>方向键翻页未在本次范围，指南页已注明。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>复跑命令</h2>
+    <pre>cd _poc/webrender
+node fresh-install-check.mjs 0 --skip-migrate   # 首启，期望 0 本、9 断言
+node fresh-install-check.mjs 1 --skip-migrate   # 放书后，期望 1 本、12 断言
+# 前置：安装包已装到 _test/_fresh-install，app.exe 带 CDP 9222 启动</pre>
+  </div>
+
+  <div class="foot">
+    <span>Kindle Bridge · 全新环境安装走查 · 报告日期 2026-11-26</span>
+    <span>详见 docs/POC-TAURI.md §21 · 提交 d2ad5b6（main / origin/main 同步）</span>
+  </div>
+</div>
+</body>
+</html>
