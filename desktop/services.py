@@ -499,6 +499,32 @@ def make_eml(name: str, to_addr: str = "", from_addr: str = "") -> dict:
     return {"out": out, "name": os.path.basename(out)}
 
 
+def deliver_smtp(name: str, to_addr: str, from_addr: str = "",
+                 smtp_host: str = "", smtp_port: int = 587,
+                 username: str = "", password: str = "",
+                 use_tls: bool = True) -> dict:
+    """Send-to-Kindle 邮件投递。凭据可省略——由环境变量兜底。
+
+    环境变量：KB_SMTP_HOST / KB_SMTP_PORT / KB_SMTP_USER / KB_SMTP_PASSWORD /
+    KB_SMTP_FROM。前端只在首次配置时填，之后留空即可复用本机设置。
+    """
+    from kindle import mailer
+
+    host = smtp_host or os.environ.get("KB_SMTP_HOST", "")
+    port = int(smtp_port or os.environ.get("KB_SMTP_PORT", "587") or 587)
+    user = username or os.environ.get("KB_SMTP_USER", "")
+    pwd = password or os.environ.get("KB_SMTP_PASSWORD", "")
+    sender = from_addr or os.environ.get("KB_SMTP_FROM", "")
+    p = inbox_path(name)
+    if not p or not os.path.isfile(p):
+        raise ValueError("文件不在「收书」文件夹里")
+    if not p.lower().endswith(".epub"):
+        raise ValueError("Send to Kindle 只收 EPUB；MOBI 家族直接拷进设备即可")
+    return mailer.send(
+        p, to_addr, sender or user, host, port, user, pwd, use_tls=use_tls,
+    )
+
+
 def remove_inbox(names: list[str]) -> int:
     removed = 0
     for name in names:

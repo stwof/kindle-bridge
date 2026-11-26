@@ -115,6 +115,11 @@ export const api = {
     coreCall<DeliverRun>("deliver.run", { names, mode, push }),
   deliverEml: (name: string, to = "", from = "") =>
     coreCall<{ ok: boolean; name?: string; error?: string }>("deliver.eml", { name, to, from }),
+  deliverSmtp: (p: {
+    name: string; to: string; from?: string;
+    host?: string; port?: number; user?: string; password?: string; use_tls?: boolean;
+  }) =>
+    coreCall<{ ok: boolean; to?: string; size?: number; error?: string }>("deliver.smtp", p),
   ttsVoices: () => coreCall<TtsVoice[]>("tts.voices"),
   ttsSynth: (text: string, voice?: string) =>
     coreCall<TtsSynth>("tts.synth", { text, voice }),

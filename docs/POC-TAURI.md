@@ -730,6 +730,157 @@ npm run tauri:signed        # 在 app/ 下执行
 
 1. 选定路径申请证书（推荐 Certum Open Source，需本人完成 CA 身份验证与支付）；
    到手后重跑 `npm run tauri:signed`，并用 `verify-signature.ps1 -Expect Valid` 验收。
-2. Tauri updater（清单 + 签名校验）。
-3. TTS 模型预置/镜像，Send-to-Kindle SMTP。
+2. ~~Tauri updater（清单 + 签名校验）。~~ ✅ 已完成预埋，见第 19 节。
+3. ~~TTS 模型预置/镜像，Send-to-Kindle SMTP。~~ ✅ 已完成，见第 20 节。
 4. 真机全新环境（无旧 Tk 数据）走一遍安装 → 首启 → 使用 → 卸载。
+
+## 19. Tauri updater 预埋（2026-11-26）
+
+**默认形态不变**：`tauri.conf.json` 预置 `plugins.updater = { pubkey:"", endpoints:[] }`，
+插件 `check()` 在无 endpoints 时抛「未配置」错误，前端 `checkForUpdate()` 归一成 `null`
+并显示「未启用」——不联网、不弹窗、无端口，等同功能不存在。代码只是预埋，守住「暂不发布」。
+（这些配置/权限/CSP 细节是 §21 真机走查发现并修好的，不是一开始就写对的。）
+
+**已落地的部分**：
+
+| 项 | 位置 | 说明 |
+|---|---|---|
+| Rust 插件 | `Cargo.toml` + `lib.rs` | `tauri-plugin-updater` / `tauri-plugin-process`，常驻注册 |
+| 前端插件 | `package.json` | `@tauri-apps/plugin-updater` / `plugin-process` |
+| 检查入口 | `lib/updater.ts` + `pages/Panels.tsx` | 指南页「检查更新」卡片，仅用户主动点击才触发 |
+| 构建脚本 | `_tools/build-updater.mjs` | 密钥生成 / 配置注入 / 安装包签名 / latest.json 清单 |
+| 私钥保护 | `.gitignore` | `_tools/updater-keys/*` 全忽略，只留 `.gitkeep` |
+
+**验证结果**：`npm run build`（TS + Vite）通过；`cargo check` 通过（新增 updater 2.14.1 /
+process 2.4.0，Rust 1.96）；`build-updater.mjs --dry-run` 两种模式输出正确。
+
+**启用步骤（等你决定发布时再做，当前不要执行）**：
+
+```bash
+# 1. 生成 Ed25519 密钥对（一次即可）
+node _tools/build-updater.mjs --gen-key
+#   输出 _tools/updater-keys/<date>/ 下的 .pub / .key
+#   .pub 可提交；.key 绝不进仓库、绝不外传
+
+# 2. 构建并产出清单（在 app/ 下）
+KB_UPDATER_ENDPOINTS="https://your.domain/latest.json" \
+KB_UPDATER_PUBKEY="$(cat ../_tools/updater-keys/<date>/*.pub)" \
+KB_UPDATER_PRIVATE_KEY="$(cat ../_tools/updater-keys/<date>/*.key)" \
+KB_UPDATER_NOTES="v0.2.0 修复阅读器" \
+npm run tauri:updater
+
+# 3. 把 target/release/bundle/nsis/*-setup.exe 与 dist-update/latest.json
+#    部署到 endpoints 指向的地址，即完成发布
+```
+
+**安全要点**：
+- 私钥只在本地签名时使用，脚本用环境变量（`TAURI_SIGNING_PRIVATE_KEY`）传入，
+  不落地临时文件、不写日志；
+- `latest.json` 的签名绑定 app version（`--app-version`），防止清单版本号被篡改后
+  配对旧版安装包；
+- 更新源是普通 HTTPS 静态文件，不需要自建服务；无更新源时前端显示「未启用」，
+  行为与未实现一致。
+
+## 20. TTS 模型预置 + Send-to-Kindle SMTP（2026-11-26）
+
+### 20.1 TTS 模型预置 / 镜像
+
+Coqui TTS 首次用某个声音时会从 HuggingFace 下载模型（40~120 MB）到
+`~/.local/share/tts`，国内网络常失败，离线机器更是无法获取。新增
+`_tools/tts-models.mjs` 提供三条路径，不改业务代码：
+
+| 路径 | 命令 | 用途 |
+|---|---|---|
+| 镜像下载 | `node _tools/tts-models.mjs --mirror https://hf-mirror.com` | 打印 `HF_ENDPOINT` 设置指引，用户照做后首次合成即走镜像 |
+| 导出缓存 | `node _tools/tts-models.mjs --export models.tar.gz [声音id...]` | 把已下载模型打包，可拷到离线机器 |
+| 导入缓存 | `node _tools/tts-models.mjs --import models.tar.gz` | 离线机器解包到缓存目录，直接用 |
+
+`kindle/tts.py::_model_cache_dir()` 现在读取 `KB_TTS_CACHE` 环境变量，
+可把缓存指向预置/导入的目录。Windows 上 tar 命令自动加 `--force-local`
+（否则 `C:/` 的冒号被误判为远程主机）。导出→导入闭环已实测通过。
+
+### 20.2 Send-to-Kindle SMTP
+
+此前只有「生成 `.eml` 草稿让用户手动发」，现补上程序内直接投递：
+
+| 层 | 文件 | 改动 |
+|---|---|---|
+| 业务 | `kindle/mailer.py`（新增） | 复用 `epub.make_eml` 构造报文，标准库 smtplib 发送；支持 587 STARTTLS / 465 隐式 TLS；凭据不进日志 |
+| 服务 | `desktop/services.py` | `deliver_smtp()`，凭据可由 `KB_SMTP_*` 环境变量兜底 |
+| sidecar | `kb_core.py` | `@method("deliver.smtp")`，方法总数 35 → 36 |
+| Rust | `lib.rs` | 白名单加 `("deliver.smtp", 120)` |
+| 前端 | `core.ts` / `Tools.tsx` / `pages.css` | 投递页「邮件投递」折叠面板；密码用 password 输入且只存内存，其余配置存 localStorage |
+
+**环境变量**（前端留空时兜底）：`KB_SMTP_HOST` / `KB_SMTP_PORT` / `KB_SMTP_USER` /
+`KB_SMTP_PASSWORD` / `KB_SMTP_FROM`。
+
+**前置条件（亚马逊规定，代码不假设）**：收件人须是 `<设备名>@kindle.com`，
+发件邮箱须加入「已批准的个人文档电子邮件列表」，多数邮箱需用「应用专用密码」
+而非登录密码。认证失败时给出对应中文提示。
+
+**验证**：地址校验、`SMTP`/`SMTP_SSL` 打桩发信（ehlo/starttls/login/sendmail
+均被调用）、`KB_TTS_CACHE` 覆盖、前端构建、Rust `cargo check` 全通过。
+真实发信需用户提供邮箱凭据后实测（安全起见未用真实账号测试）。
+
+## 21. 全新环境安装走查（2026-11-26，提交前）
+
+### 21.1 方法
+
+提交前用**当前代码重新构建**的安装包走完整闭环，不是复用旧产物：
+
+1. `pyinstaller kb-core.spec` 重打 sidecar → 替换 `app/src-tauri/binaries/kb-core-*.exe`；
+2. `npm run tauri build` 出 15.31 MiB 安装包；
+3. 静默装到全新目录 `_test/_fresh-install`；应用数据目录 `%APPDATA%\com.kindlebridge.app`
+   走查前**天然不存在**（已核对），因此是真正的全新环境，未备份/覆盖任何旧数据；
+4. 启动带 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`，
+   用 `_poc/webrender/fresh-install-check.mjs` 经 Playwright CDP 做 DOM 断言；
+5. 本机仓库根恰好有 63 本旧书会被迁移探测命中，走查时点「先跳过」，
+   等价于无旧数据用户；迁移链路本身已在 §14 单独验证。
+
+### 21.2 结果
+
+| 阶段 | 断言 | 结果 |
+|---|---|---|
+| 首启（0 本） | 向导跳过 / 空书架 / 导航四组 / 更新卡片 / SMTP 面板 / 控制台 | **9/9 通过** |
+| 放书后（1 本） | 书架 1 本 / 开书 / iframe 中文正文 / 双击查词出卡片 / 更新与 SMTP 复验 / 控制台 | **12/12 通过** |
+| 重启 | 书架与 `bookshelf/progress.json` 保留 | 通过 |
+| 卸载 `/S` | 安装目录、开始菜单快捷方式、HKCU 卸载项**全部清除**；`%APPDATA%` 数据保留 | 通过 |
+
+截图与 JSON 报告在 `_test/_fresh-shots/`（已 gitignore）；卸载后的测试书库已移到
+`_test/_fresh-shots/appdata-final/`，应用数据目录恢复为走查前的不存在状态。
+
+**验收脚本自身的两个坑**（不是产品缺陷，但会造出假通过/假失败）：
+1. foliate 正文在 blob iframe 里，首屏是纯 SVG 封面；主文档 `.reader-page.innerText`
+   只有工具栏，拿它当「正文可读」断言会**假通过**。改为读 iframe 的 `textContent`，
+   并确认含连续中文。
+2. 键盘方向键翻页尚未接入（指南页已注明），`ArrowRight` 无效；
+   `useReaderRuntime.ts` 把 foliate 实例挂在 `window.__readerView`，脚本直接调
+   `.next()` 翻到正文节，再在 frame 内选中文词派发 `dblclick` 验证查词卡片。
+
+### 21.3 走查抓到并修掉的缺陷
+
+这一轮走查的价值在于：**静态构建/单测全绿，但安装版有 5 处只在真机运行时暴露的问题**。
+
+| # | 现象 | 根因 | 修复 |
+|---|---|---|---|
+| 1 | 安装版 `deliver.smtp` 会模块缺失 | `mailer.py` 在 `services.deliver_smtp()` 内延迟 import，PyInstaller 静态分析扫不到 | `kb-core.spec` 加 `hiddenimports=["kindle.mailer"]`；重打 sidecar 后实测返回业务错误而非 `ModuleNotFoundError` |
+| 2 | **安装版启动直接崩溃** | 注册 `tauri_plugin_updater` 后，`tauri.conf.json` 没有 `plugins.updater` 节点，插件把缺失配置读成 `null` 反序列化失败 | conf 预置 `plugins.updater = { pubkey:"", endpoints:[] }`；确认 pubkey 只在验签时解析，空值启动安全 |
+| 3 | 点「检查更新」报 `not allowed by ACL` | Tauri v2 权限系统未授权插件命令 | `capabilities/default.json` 加 `updater:default` 与 `process:default` |
+| 4 | 点「检查更新」报 `Updater does not have any endpoints set.` | 插件在无 endpoints 时**抛错**而非返回 null，与原设计假设不符 | `lib/updater.ts::checkForUpdate()` 把「未配置」类错误归一成 `null` → UI 进入「未启用」态；其它错误照常抛出 |
+| 5 | 打开 EPUB 后控制台报样式被 CSP 拦截 | foliate-js 用 `blob:` URL 注入 EPUB 样式表，`style-src` 未放行 blob | `tauri.conf.json` 的 `csp` / `devCsp` 均给 `style-src`、`font-src` 加 `blob:` |
+
+顺带修掉两处工程问题：`build-updater.mjs` 的配置补丁原写成顶层 `updater`（Tauri v2
+实际要 `plugins.updater`，启用模式会静默失效），改为正确层级；`.gitignore` 里
+`_tools/_updater-config.json` 路径与脚本实际输出 `_test/_updater-config.json` 不一致，已对齐。
+
+**边界复核**：以上修复后，默认安装包仍不联网、不弹更新窗、不启新端口——
+endpoints 为空，点检查只是显示「未启用」。「暂不发布」现状未改变。
+
+### 21.4 复跑
+
+```bash
+# 前置：安装包已装到 _test/_fresh-install，app.exe 带 CDP 9222 启动
+cd _poc/webrender
+node fresh-install-check.mjs 0 --skip-migrate   # 首启，期望 0 本
+node fresh-install-check.mjs 1 --skip-migrate   # 放书后，期望 1 本
+```

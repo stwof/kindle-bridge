@@ -22,7 +22,9 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[("kindle/data", "kindle/data")],
-    hiddenimports=[],
+    # mailer 在 services.deliver_smtp() 里延迟 import，静态分析扫不到，必须显式声明，
+    # 否则安装版调用 deliver.smtp 会 ModuleNotFoundError。
+    hiddenimports=["kindle.mailer"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

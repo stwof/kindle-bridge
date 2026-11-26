@@ -8,11 +8,14 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "tauri:signed": "node ../_tools/build-signed.mjs"
+    "tauri:signed": "node ../_tools/build-signed.mjs",
+    "tauri:updater": "node ../_tools/build-updater.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "foliate-js": "^1.0.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"

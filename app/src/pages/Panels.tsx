@@ -8,6 +8,11 @@ import {
   type Overview,
 } from "../lib/core";
 import { Panel, Stat } from "../components/ui";
+import {
+  checkForUpdate,
+  installUpdate,
+  type UpdateState,
+} from "../lib/updater";
 
 export function Dashboard() {
   const [data, setData] = useState<Overview | null>(null);
@@ -300,7 +305,88 @@ export function Guide() {
             <code>Esc</code> 返回书架；翻页后续接入方向键。
           </p>
         </section>
+        <section>
+          <h2>检查更新</h2>
+          <UpdateCard />
+        </section>
       </div>
     </Panel>
+  );
+}
+
+/**
+ * 更新入口为预埋能力：未配置更新源时 check() 返回 null，显示「未启用」。
+ * 只有用户主动点击才检查，不在挂载/启动时联网。
+ */
+function UpdateCard() {
+  const [state, setState] = useState<UpdateState>({ kind: "idle" });
+  const [update, setUpdate] = useState<Awaited<ReturnType<typeof checkForUpdate>>>(null);
+
+  const runCheck = async () => {
+    setState({ kind: "checking" });
+    try {
+      const found = await checkForUpdate();
+      setUpdate(found);
+      if (!found) {
+        setState({ kind: "none" });
+      } else {
+        setState({
+          kind: "available",
+          version: found.version,
+          notes: found.body || "",
+        });
+      }
+    } catch (e) {
+      setState({ kind: "error", message: String(e) });
+    }
+  };
+
+  const runInstall = async () => {
+    if (!update) return;
+    setState({ kind: "downloading", progress: 0 });
+    try {
+      await installUpdate(update, (progress) => setState({ kind: "downloading", progress }));
+      setState({ kind: "ready" });
+    } catch (e) {
+      setState({ kind: "error", message: String(e) });
+    }
+  };
+
+  return (
+    <div className="update-card">
+      {state.kind === "idle" && (
+        <button className="button ghost" onClick={runCheck}>
+          检查更新
+        </button>
+      )}
+      {state.kind === "checking" && <p className="muted">正在检查…</p>}
+      {state.kind === "none" && (
+        <p className="muted">未启用自动更新（当前为本地版本，无更新源）。</p>
+      )}
+      {state.kind === "available" && (
+        <>
+          <p>
+            发现新版本 <strong>{state.version}</strong>
+          </p>
+          {state.notes && <p className="muted">{state.notes}</p>}
+          <button className="button primary" onClick={runInstall}>
+            下载并安装
+          </button>
+        </>
+      )}
+      {state.kind === "downloading" && <p className="muted">下载中 {state.progress}%</p>}
+      {state.kind === "ready" && <p className="muted">安装完成，即将重启。</p>}
+      {state.kind === "error" && (
+        <>
+          <p className="muted">检查失败：{state.message}</p>
+          <button className="button ghost" onClick={runCheck}>
+            重试
+          </button>
+        </>
+      )}
+      <p className="panel-note">
+        更新功能为预埋能力，默认不启用；需配置更新源后才会检查。
+      </p>
+    </div>
   );
 }

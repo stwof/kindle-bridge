@@ -71,11 +71,63 @@ export function Deliver() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DeliverRun | null>(null);
   const [error, setError] = useState("");
+  const [showSmtp, setShowSmtp] = useState(false);
+  const [smtp, setSmtp] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("kb-smtp") || "{}") as Record<string, string>;
+    } catch {
+      return {} as Record<string, string>;
+    }
+  });
+  const [smtpBusy, setSmtpBusy] = useState(false);
+  const [smtpResult, setSmtpResult] = useState("");
 
   useEffect(() => {
     api.inbox().then(setItems).catch((e) => setError(String(e)));
     api.deliverState().then(setState).catch(() => setState(null));
   }, []);
+
+  const setSmtpField = (key: string, value: string) => {
+    setSmtp((prev) => {
+      const next = { ...prev, [key]: value };
+      // 密码不落 localStorage，其余配置记住方便下次使用
+      const safe = { ...next };
+      delete safe.password;
+      localStorage.setItem("kb-smtp", JSON.stringify(safe));
+      return next;
+    });
+  };
+
+  const sendMail = async () => {
+    if (!picked.size) return;
+    setSmtpBusy(true);
+    setSmtpResult("");
+    const names = [...picked].filter((n) => n.toLowerCase().endsWith(".epub"));
+    if (!names.length) {
+      setSmtpResult("邮件投递只支持 EPUB（MOBI 家族请直接拷进设备）");
+      setSmtpBusy(false);
+      return;
+    }
+    try {
+      const res = await api.deliverSmtp({
+        name: names[0],
+        to: smtp.to || "",
+        from: smtp.from || "",
+        host: smtp.host || "",
+        port: Number(smtp.port || 587),
+        user: smtp.user || "",
+        password: smtp.password || "",
+        use_tls: smtp.tls !== "false",
+      });
+      setSmtpResult(res.ok
+        ? `已发送至 ${res.to}（${size(res.size || 0)}）`
+        : res.error || "发送失败");
+    } catch (e) {
+      setSmtpResult(String(e));
+    } finally {
+      setSmtpBusy(false);
+    }
+  };
 
   const toggle = (name: string) => {
     setPicked((prev) => {
@@ -123,7 +175,38 @@ export function Deliver() {
         <button className="mini primary" disabled={busy || !picked.size} onClick={run}>
           {busy ? "投递中…" : `投递选中（${picked.size}）`}
         </button>
+        <button className="mini" onClick={() => setShowSmtp((v) => !v)}>
+          {showSmtp ? "收起邮件投递" : "邮件投递"}
+        </button>
       </div>
+
+      {showSmtp && (
+        <div className="smtp-panel">
+          <p className="panel-note">
+            通过 SMTP 把选中的第一本 EPUB 直接发到 Kindle 邮箱。收件人须是
+            <code> &lt;设备名&gt;@kindle.com</code>，发件邮箱须已加入亚马逊「已批准的个人文档电子邮件列表」。
+            凭据可留空以复用本机环境变量（KB_SMTP_*）。
+          </p>
+          <div className="smtp-grid">
+            <label>收件人 <input type="email" value={smtp.to || ""} onChange={(e) => setSmtpField("to", e.target.value)} placeholder="name@kindle.com" /></label>
+            <label>发件人 <input type="email" value={smtp.from || ""} onChange={(e) => setSmtpField("from", e.target.value)} placeholder="you@gmail.com" /></label>
+            <label>SMTP 服务器 <input value={smtp.host || ""} onChange={(e) => setSmtpField("host", e.target.value)} placeholder="smtp.gmail.com" /></label>
+            <label>端口 <input type="number" value={smtp.port || "587"} onChange={(e) => setSmtpField("port", e.target.value)} /></label>
+            <label>账号 <input value={smtp.user || ""} onChange={(e) => setSmtpField("user", e.target.value)} placeholder="留空同发件人" /></label>
+            <label>密码 / 应用专用密码 <input type="password" value={smtp.password || ""} onChange={(e) => setSmtpField("password", e.target.value)} placeholder="不保存" /></label>
+          </div>
+          <div className="deliver-bar">
+            <label className="inline-check">
+              <input type="checkbox" checked={smtp.tls !== "false"} onChange={(e) => setSmtpField("tls", e.target.checked ? "true" : "false")} />
+              STARTTLS（465 端口自动用隐式 TLS）
+            </label>
+            <button className="mini primary" disabled={smtpBusy || !picked.size} onClick={sendMail}>
+              {smtpBusy ? "发送中…" : "发送邮件"}
+            </button>
+          </div>
+          {smtpResult && <p className={smtpResult.startsWith("已发送") ? "result-line" : "result-line bad"}>{smtpResult}</p>}
+        </div>
+      )}
 
       {result && (
         <div className={result.ok ? "result-line" : "result-line bad"}>

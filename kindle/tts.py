@@ -185,7 +185,14 @@ def backend() -> str | None:
 
 
 def _model_cache_dir() -> str:
-    """Coqui 默认把下载好的模型放在 ~/.local/share/tts。"""
+    """Coqui 模型缓存目录。
+
+    默认 ~/.local/share/tts；可用 KB_TTS_CACHE 覆盖，方便指向预置/导入的
+    离线模型目录（见 _tools/tts-models.mjs）。
+    """
+    custom = os.environ.get("KB_TTS_CACHE", "").strip()
+    if custom:
+        return os.path.expanduser(custom)
     return os.path.join(os.path.expanduser("~"), ".local", "share", "tts")
 
 

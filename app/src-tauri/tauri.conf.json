@@ -9,6 +9,12 @@
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": []
+    }
+  },
   "app": {
     "windows": [
       {
@@ -21,8 +27,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: http://tts.localhost; frame-src blob:; connect-src 'self' ipc: http://ipc.localhost http://kb.localhost",
-      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: http://tts.localhost; frame-src blob:; connect-src 'self' ipc: http://ipc.localhost http://kb.localhost ws://localhost:1420 http://localhost:1420"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' blob: http://tts.localhost; frame-src blob:; connect-src 'self' ipc: http://ipc.localhost http://kb.localhost",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' blob: http://tts.localhost; frame-src blob:; connect-src 'self' ipc: http://ipc.localhost http://kb.localhost ws://localhost:1420 http://localhost:1420"
     }
   },
   "bundle": {

@@ -474,6 +474,16 @@ Kindle **原生不认 EPUB**，硬拷 `documents/` 是没用的（系统根本�
 路线 A 需要本机装 [Calibre](https://calibre-ebook.com/)（免费），工具会引导你下载官方安装包，
 **不静默安装**：不写注册表、不改 PATH，最后一步交给你自己点。
 
+路线 B 在 Tauri 版里可直接在「投递 → 邮件投递」里发信（EPUB 作附件）：
+填 Kindle 邮箱 `<设备名>@kindle.com` 与你的 SMTP 信息即可，支持 587 STARTTLS / 465 隐式 TLS。
+发件邮箱须先加入亚马逊「已批准的个人文档电子邮件列表」，多数邮箱要用「应用专用密码」。
+凭据可用环境变量 `KB_SMTP_HOST/PORT/USER/PASSWORD/FROM` 预置，前端留空即复用；密码不会保存。
+Tk 版仍生成 `.eml` 草稿由你手动发送。
+
+TTS 模型首次使用会下载（国内常失败）：可在 `_tools/tts-models.mjs` 里设镜像
+（`--mirror https://hf-mirror.com`），或在联网机器 `--export` 后拷到离线机器 `--import`。
+缓存目录可用 `KB_TTS_CACHE` 指向预置位置。
+
 ### 给 KOReader 做划词查词字典
 
 ```bash

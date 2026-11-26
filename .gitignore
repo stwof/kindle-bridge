@@ -42,3 +42,14 @@ dist-sidecar/
 build-sidecar/
 app/src-tauri/binaries/
 build-sidecar/
+
+# ---- Tauri updater ----
+dist-update/
+_tools/updater-keys/*
+!_tools/updater-keys/.gitkeep
+# build-updater.mjs 的配置补丁实际写在 _test/，路径要和脚本一致
+_test/_updater-config.json
+
+# ---- 全新环境走查产物（截图/报告留本地，不进版本库）----
+_test/_fresh-shots/
+_test/_fresh-install/

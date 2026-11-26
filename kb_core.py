@@ -543,6 +543,25 @@ def m_deliver_eml(params: dict) -> dict:
     return {"ok": True, "name": res.get("name") or ""}
 
 
+@method("deliver.smtp")
+def m_deliver_smtp(params: dict) -> dict:
+    """Send-to-Kindle 邮件投递。凭据可由前端传，也可由服务端环境变量兜底。"""
+    try:
+        res = svc.deliver_smtp(
+            str(params.get("name") or ""),
+            str(params.get("to") or ""),
+            str(params.get("from") or ""),
+            str(params.get("host") or ""),
+            int(params.get("port") or 587),
+            str(params.get("user") or ""),
+            str(params.get("password") or ""),
+            bool(params.get("use_tls", True)),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
+    return {"ok": True, "to": res.get("to") or "", "size": int(res.get("size") or 0)}
+
+
 @method("tts.voices")
 def m_tts_voices(params: dict) -> list[dict]:
     return svc.tts_voices()

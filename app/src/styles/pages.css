@@ -636,3 +636,37 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+/* ---- Send-to-Kindle 邮件投递面板 ---- */
+.smtp-panel {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--card);
+}
+
+.smtp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 14px;
+  margin-top: 10px;
+}
+
+.smtp-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-md);
+  color: var(--muted);
+}
+
+.smtp-grid input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: var(--fs-md);
+  background: var(--bg);
+  color: var(--text);
+}

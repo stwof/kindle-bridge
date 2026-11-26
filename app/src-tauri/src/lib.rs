@@ -51,6 +51,7 @@ const METHODS: &[(&str, u64)] = &[
     ("deliver.state", 20),
     ("deliver.inspect", 20),
     ("deliver.eml", 20),
+    ("deliver.smtp", 120),
     ("tts.voices", 20),
     ("free.enqueue", 20),
     ("migrate.status", 20),
@@ -227,6 +228,11 @@ async fn ensure_book(
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // updater 插件常驻，但 tauri.conf.json 里没有 updater.endpoints 时
+        // check() 直接返回 None，不会联网、不会弹窗——默认形态等同未启用。
+        // 只有 build-updater 注入配置后 check() 才真正检查更新。
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             core_call,
             refresh_shelf_paths,
