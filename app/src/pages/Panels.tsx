@@ -302,7 +302,8 @@ export function Guide() {
         <section>
           <h2>快捷键</h2>
           <p className="muted">
-            <code>Esc</code> 返回书架；翻页后续接入方向键。
+            <code>Esc</code> 返回书架；阅读时 <code>← →</code> / <code>PgUp PgDn</code> / <code>空格</code> 翻页，
+            正文下方也有翻页按钮。
           </p>
         </section>
         <section>

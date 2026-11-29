@@ -8,6 +8,8 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -29,10 +31,15 @@ impl Sidecar {
     pub fn start(app: &tauri::AppHandle) -> Result<Self, String> {
         let (program, args, packaged) = resolve_command(app)?;
         let mut cmd = Command::new(&program);
+        // sidecar 用 PyInstaller console=True 编译，GUI 应用直接 spawn 会弹出一个黑命令行窗口。
+        // CREATE_NO_WINDOW 只隐藏窗口，不改 stdio：stdin/stdout 仍是 pipe，JSON-RPC 照常；
+        // stderr 改为 null，避免 GUI 程序把 Python 日志丢到一个不存在的控制台。
+        #[cfg(windows)]
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         cmd.args(&args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
+            .stderr(Stdio::null())
             .env("PYTHONIOENCODING", "utf-8")
             .env("PYTHONUNBUFFERED", "1");
         // 安装版：安装目录通常不可写，数据（bookshelf/、导出）放用户数据目录

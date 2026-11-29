@@ -134,8 +134,31 @@
   align-items: stretch;
   justify-content: center;
   position: relative;
-  padding: 22px;
+  padding: 22px 22px 64px;
   overflow: hidden;
+}
+
+/* 翻页条：贴在正文下方，左右各一个按钮，中间是快捷键提示 */
+.reader-pager {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 2;
+}
+
+.reader-pager .mini {
+  background: var(--card);
+  min-width: 92px;
+}
+
+.pager-hint {
+  font-size: var(--fs-xs);
+  color: var(--faint);
+  white-space: nowrap;
 }
 
 .reader-host {

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import type { BookMeta } from "../lib/core";
 import { useDict } from "./reader/useDict";
 import { useMarks, type MarksTab } from "./reader/useMarks";
+import { usePageTurn } from "./reader/usePageTurn";
 import { useReaderRuntime } from "./reader/useReaderRuntime";
 import type { Runtime } from "./reader/types";
 import { DictCard } from "./reader/DictCard";
@@ -23,6 +24,7 @@ export default function Reader({ book }: { book: BookRef }) {
 
   const dict = useDict(viewRef, setMarksMsg);
   const marks = useMarks(book.key, viewRef, setTab, setMarksMsg);
+  const pager = usePageTurn(viewRef);
 
   useReaderRuntime(book.key, hostRef, viewRef, {
     onStatus: setStatus,
@@ -31,13 +33,35 @@ export default function Reader({ book }: { book: BookRef }) {
     onPercent: setPercent,
     onSaved: setSavedAt,
     onRuntime: setRt,
-    onDoc: dict.onDocReady,
+    onDoc: (doc) => {
+      dict.onDocReady(doc);
+      pager.onDocReady(doc);
+    },
   });
 
   return (
     <div className="reader-page">
       <div className="reader-stage">
         <div className="reader-host" ref={hostRef} />
+        {rt && !error && (
+          <div className="reader-pager">
+            <button
+              className="mini"
+              onClick={(e) => { e.currentTarget.blur(); pager.prev(); }}
+              title="上一页（← / PageUp）"
+            >
+              ‹ 上一页
+            </button>
+            <span className="pager-hint">← → / PgUp PgDn / 空格 翻页</span>
+            <button
+              className="mini"
+              onClick={(e) => { e.currentTarget.blur(); pager.next(); }}
+              title="下一页（→ / PageDown / 空格）"
+            >
+              下一页 ›
+            </button>
+          </div>
+        )}
         {!rt && !error && <div className="reader-loading">{status}</div>}
         {error && (
           <div className="reader-error">
