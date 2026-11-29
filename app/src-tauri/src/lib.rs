@@ -15,6 +15,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tauri::http::{Request, Response, StatusCode};
 use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
 
 use sidecar::{CoreState, Sidecar};
 
@@ -39,6 +40,7 @@ const METHODS: &[(&str, u64)] = &[
     ("vocab", 20),
     ("inbox.list", 20),
     ("inbox.convert", 20),
+    ("inbox.import", 60),
     ("calibre.state", 20),
     // 公版书检索要等多个源，投递/导出/合成/迁移也要几十秒，不能统一 20s
     ("free.search", 90),
@@ -224,6 +226,51 @@ async fn ensure_book(
     Ok(Value::Object(out))
 }
 
+/// 添加书籍：弹系统文件选择框，把选中的本地文件交给 sidecar 复制进 inbox。
+/// 绝对路径只在 Rust 内流转（FilePath→String 直接进 sidecar 参数），不下发前端。
+#[tauri::command]
+async fn import_books(app: tauri::AppHandle) -> Result<Value, String> {
+    use tauri_plugin_dialog::FilePath;
+
+    let (tx, rx) = tokio::sync::oneshot::channel::<Option<Vec<FilePath>>>();
+    app.dialog()
+        .file()
+        .add_filter("电子书", &["epub", "mobi", "azw3", "azw", "txt", "prc"])
+        .set_title("选择要添加的书籍")
+        .pick_files(move |picked| {
+            let _ = tx.send(picked);
+        });
+    let files = rx
+        .await
+        .map_err(|_| "文件选择对话框已关闭".to_string())?
+        .ok_or_else(|| "未选择文件".to_string())?;
+
+    let paths: Vec<String> = files
+        .into_iter()
+        .filter_map(|f| f.into_path().ok())
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    if paths.is_empty() {
+        return Err("未选择有效文件".to_string());
+    }
+
+    let state = app.state::<CoreState>();
+    let sidecar = state
+        .sidecar
+        .as_ref()
+        .ok_or_else(|| "CORE_DOWN: 核心未启动".to_string())?;
+    let res = sidecar
+        .call("inbox.import", json!({ "paths": paths }), Duration::from_secs(60))
+        .await?;
+    // 新书进 inbox 后刷新 kb:// 的 key→path 缓存；失败不阻塞结果返回
+    if res.get("ok").and_then(Value::as_bool).unwrap_or(false) {
+        if let Err(e) = sidecar::refresh_paths(&app).await {
+            eprintln!("[core] 导入后刷新路径缓存失败：{e}");
+        }
+    }
+    Ok(res)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -233,10 +280,12 @@ pub fn run() {
         // 只有 build-updater 注入配置后 check() 才真正检查更新。
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             core_call,
             refresh_shelf_paths,
-            ensure_book
+            ensure_book,
+            import_books
         ])
         .setup(|app| {
             let handle = app.handle().clone();

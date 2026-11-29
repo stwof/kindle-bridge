@@ -107,6 +107,13 @@ export const api = {
   migrateRun: (source: string) =>
     coreCall<MigrateResult>("migrate.run", { source }),
   refreshShelf: () => rustCall<number>("refresh_shelf_paths"),
+  importBooks: () => rustCall<{
+    ok: boolean;
+    added?: number;
+    names?: string[];
+    note?: string;
+    error?: string;
+  }>("import_books"),
   freeState: () => coreCall<FreeState>("free.state"),
   deliverState: () => coreCall<DeliverState>("deliver.state"),
   deliverInspect: (names: string[]) =>

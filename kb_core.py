@@ -418,6 +418,24 @@ def m_inbox_convert(params: dict) -> dict:
     }
 
 
+@method("inbox.import")
+def m_inbox_import(params: dict) -> dict:
+    """把用户选中的本地文件复制进 inbox（路径由 Rust 层给，前端拿不到绝对路径）。"""
+    paths = params.get("paths") or []
+    if not isinstance(paths, list):
+        return {"ok": False, "error": "参数 paths 必须是列表"}
+    try:
+        made = svc.import_files([str(p) for p in paths])
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
+    return {
+        "ok": True,
+        "added": len(made),
+        "names": made,
+        "note": "" if made else "没有可导入的文件（仅支持 EPUB/MOBI/AZW3/TXT）",
+    }
+
+
 @method("calibre.state")
 def m_calibre_state(params: dict) -> dict:
     st = svc.calibre_state()

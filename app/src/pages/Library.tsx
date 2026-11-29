@@ -18,6 +18,31 @@ export default function Library({ onOpen }: { onOpen: (b: BookRef) => void }) {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [skipMigrate, setSkipMigrate] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importMsg, setImportMsg] = useState("");
+
+  const addBooks = async () => {
+    setImporting(true);
+    setImportMsg("");
+    try {
+      const res = await api.importBooks();
+      if (res.ok) {
+        setImportMsg(res.added
+          ? `已添加 ${res.added} 本：${(res.names || []).join("、")}`
+          : res.note || "未添加书籍");
+        await load();
+      } else {
+        setImportMsg(res.error || "添加失败");
+      }
+    } catch (e: any) {
+      // 用户点「取消」时不报错刷屏
+      if (!/未选择文件|对话框已关闭/.test(String(e?.message ?? e))) {
+        setImportMsg(String(e?.message ?? e));
+      }
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const load = useCallback(async () => {
     const started = performance.now();
@@ -103,8 +128,13 @@ export default function Library({ onOpen }: { onOpen: (b: BookRef) => void }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <button className="mini primary" disabled={importing} onClick={addBooks}>
+            {importing ? "添加中…" : "＋ 添加书籍"}
+          </button>
         </div>
       </div>
+
+      {importMsg && <p className="result-line">{importMsg}</p>}
 
       {books.length === 0 && !skipMigrate && (
         <MigrationWizard onDone={load} onSkip={() => setSkipMigrate(true)} />
@@ -160,7 +190,7 @@ export default function Library({ onOpen }: { onOpen: (b: BookRef) => void }) {
       )}
 
       <p className="footnote">
-        书籍通过 <code>kb://</code> 协议按 key 读取，前端拿不到绝对路径。
+        点「添加书籍」选择本地 EPUB/MOBI/AZW3/TXT；书籍通过 <code>kb://</code> 协议按 key 读取，前端拿不到绝对路径。
       </p>
     </div>
   );
