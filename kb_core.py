@@ -81,8 +81,9 @@ if _annot_override:
 
 VERSION = "0.2.0"
 
-# foliate-js 能直接渲染的格式；TXT 需要先转 EPUB，D2 不处理
-DIRECT_EXTS = {".epub", ".mobi", ".azw", ".azw3", ".fbz", ".fb2", ".cbz"}
+# 可打开的书目格式。TXT/PDF 会由 sidecar 转成 EPUB 再渲染。
+DIRECT_EXTS = {".epub", ".mobi", ".azw", ".azw3", ".fbz", ".fb2",
+               ".cbz", ".txt", ".text", ".md", ".pdf"}
 
 
 def _clean_book(b: dict) -> dict:
@@ -149,7 +150,7 @@ def m_book_paths(params: dict) -> dict:
         except Exception:
             path = None
         if path and os.path.isfile(path):
-            out[key] = path
+            out[key] = svc.reader_mod.reflowed_path(path)
     return out
 
 
@@ -289,6 +290,7 @@ def m_book_ensure(params: dict) -> dict:
         "path": out,
         "converted": bool(res.get("converted")),
         "cached": bool(res.get("cached")),
+        "reflowed": bool(res.get("reflowed")),
         "ext": os.path.splitext(out)[1].lower(),
     }
 
@@ -432,7 +434,7 @@ def m_inbox_import(params: dict) -> dict:
         "ok": True,
         "added": len(made),
         "names": made,
-        "note": "" if made else "没有可导入的文件（仅支持 EPUB/MOBI/AZW3/TXT）",
+        "note": "" if made else "没有可导入的文件（支持 EPUB/MOBI/AZW3/TXT/PDF/FB2/CBZ）",
     }
 
 

@@ -235,7 +235,7 @@ async fn import_books(app: tauri::AppHandle) -> Result<Value, String> {
     let (tx, rx) = tokio::sync::oneshot::channel::<Option<Vec<FilePath>>>();
     app.dialog()
         .file()
-        .add_filter("电子书", &["epub", "mobi", "azw3", "azw", "txt", "prc"])
+        .add_filter("电子书", &["epub", "mobi", "azw3", "azw", "prc", "txt", "md", "pdf", "fb2", "cbz"])
         .set_title("选择要添加的书籍")
         .pick_files(move |picked| {
             let _ = tx.send(picked);

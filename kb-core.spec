@@ -22,9 +22,10 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[("kindle/data", "kindle/data")],
-    # mailer 在 services.deliver_smtp() 里延迟 import，静态分析扫不到，必须显式声明，
-    # 否则安装版调用 deliver.smtp 会 ModuleNotFoundError。
-    hiddenimports=["kindle.mailer"],
+    # 这些模块在函数内延迟 import，静态分析扫不到，必须显式声明：
+    # - mailer → services.deliver_smtp() 调用 deliver.smtp
+    # - pypdf  → reader._pdf_to_epub() 读取 PDF 文字层
+    hiddenimports=["kindle.mailer", "pypdf"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

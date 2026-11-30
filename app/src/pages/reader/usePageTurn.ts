@@ -75,7 +75,10 @@ export function usePageTurn(viewRef: MutableRefObject<any>) {
 
   const onWheel = useCallback(
     (e: WheelEvent) => {
-      if (!viewRef.current) return;
+      const view = viewRef.current;
+      if (!view) return;
+      // 滚动模式交给 foliate 原生滚动，不劫持滚轮翻页
+      if (view.renderer?.getAttribute?.("flow") === "scrolled") return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       // 横向位移为主（触摸板左右滑）不翻页，交给 foliate 自己的 touch 逻辑
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;

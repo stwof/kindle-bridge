@@ -5,10 +5,71 @@ import { useDict } from "./reader/useDict";
 import { useMarks, type MarksTab } from "./reader/useMarks";
 import { usePageTurn } from "./reader/usePageTurn";
 import { useReaderRuntime } from "./reader/useReaderRuntime";
+import { useToc, type TocItem } from "./reader/useToc";
+import { useReaderPrefs } from "./reader/useReaderPrefs";
+import ReaderSettings from "./reader/ReaderSettings";
 import type { Runtime } from "./reader/types";
 import { DictCard } from "./reader/DictCard";
 
 type BookRef = { key: string; title: string };
+
+function TocTree({
+  items,
+  level = 0,
+  currentHref,
+  collapsed,
+  onToggle,
+  onJump,
+}: {
+  items: TocItem[];
+  level?: number;
+  currentHref: string;
+  collapsed: Set<string>;
+  onToggle: (href: string) => void;
+  onJump: (href: string) => void;
+}) {
+  return (
+    <ul className={`toc-tree level-${level}`}>
+      {items.map((it, i) => {
+        const hasKids = !!(it.subitems && it.subitems.length);
+        const isCollapsed = collapsed.has(it.href);
+        const isCurrent = !!it.href && it.href === currentHref;
+        return (
+          <li key={`${it.href || "toc"}-${i}`}>
+            <div className={`toc-row${isCurrent ? " current" : ""}`}>
+              {hasKids && (
+                <button
+                  className="toc-fold"
+                  onClick={() => onToggle(it.href)}
+                  title={isCollapsed ? "展开" : "折叠"}
+                >
+                  {isCollapsed ? "▸" : "▾"}
+                </button>
+              )}
+              <button
+                className="toc-jump"
+                onClick={() => onJump(it.href)}
+                title={it.label}
+              >
+                {it.label}
+              </button>
+            </div>
+            {hasKids && !isCollapsed && (
+              <TocTree
+                items={it.subitems!}
+                level={level + 1}
+                currentHref={currentHref}
+                collapsed={collapsed}
+                onToggle={onToggle}
+                onJump={onJump}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export default function Reader({ book }: { book: BookRef }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -25,6 +86,8 @@ export default function Reader({ book }: { book: BookRef }) {
   const dict = useDict(viewRef, setMarksMsg);
   const marks = useMarks(book.key, viewRef, setTab, setMarksMsg);
   const pager = usePageTurn(viewRef);
+  const toc = useToc(viewRef);
+  const prefs = useReaderPrefs(viewRef);
 
   useReaderRuntime(book.key, hostRef, viewRef, {
     onStatus: setStatus,
@@ -37,6 +100,8 @@ export default function Reader({ book }: { book: BookRef }) {
       dict.onDocReady(doc);
       pager.onDocReady(doc);
     },
+    onToc: (items) => toc.load(items as TocItem[]),
+    onStylesReady: prefs.applyReady,
   });
 
   return (
@@ -82,14 +147,19 @@ export default function Reader({ book }: { book: BookRef }) {
             <dd>{rt.sections}</dd>
             <dt>当前页数</dt>
             <dd>{rt.pages}</dd>
-            {rt.ensureMs > 0 && (
+            {rt.directMobi ? (
+              <>
+                <dt>格式解析</dt>
+                <dd>MOBI 原生直读 · 免转换</dd>
+              </>
+            ) : rt.ensureMs > 0 ? (
               <>
                 <dt>格式转换</dt>
                 <dd>
                   {rt.ensureMs} ms{rt.cached ? " · 缓存" : ""}
                 </dd>
               </>
-            )}
+            ) : null}
             <dt>解析</dt>
             <dd>{rt.openMs} ms</dd>
             <dt>首屏</dt>
@@ -120,6 +190,37 @@ export default function Reader({ book }: { book: BookRef }) {
               ? `CFI ${rt.startCfi.slice(0, 28)}…`
               : "尚无 CFI"}
         </p>
+
+        <ReaderSettings
+          prefs={prefs.prefs}
+          patch={prefs.patch}
+          reset={prefs.reset}
+        />
+
+        {toc.total > 0 && (
+          <div className="toc-block">
+            <button
+              className="toc-header"
+              onClick={() => toc.setOpen(!toc.open)}
+            >
+              <span>{toc.open ? "▾" : "▸"} 目录</span>
+              <span className="toc-count">
+                {toc.total} 项{rt?.reflowed ? " · 已重排" : ""}
+              </span>
+            </button>
+            {toc.open && (
+              <div className="toc-scroll">
+                <TocTree
+                  items={toc.toc}
+                  currentHref={toc.currentHref}
+                  collapsed={toc.collapsed}
+                  onToggle={toc.toggle}
+                  onJump={toc.jump}
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="marks">
           <div className="marks-actions">

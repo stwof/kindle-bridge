@@ -28,7 +28,8 @@ from .epubdoc import EpubDocument
 DATA_DIR = paths_mod.data_dir()
 OUT_DIR = os.path.join(DATA_DIR, "export")
 INBOX_DIR = os.path.join(DATA_DIR, "inbox")
-INBOX_EXTS = (".epub", ".mobi", ".azw", ".azw3", ".prc")
+INBOX_EXTS = (".epub", ".mobi", ".azw", ".azw3", ".prc",
+              ".txt", ".text", ".md", ".pdf", ".fb2", ".fbz", ".cbz")
 
 _CACHE: dict = {"at": 0.0, "data": None, "device": None}
 _LOCK = threading.Lock()

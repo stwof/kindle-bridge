@@ -282,7 +282,11 @@ export function Guide() {
         <section>
           <h2>支持格式</h2>
           <p className="muted">
-            EPUB / MOBI / AZW3 直接读；TXT 首次打开会转成 EPUB（上限 4 MB）。
+            EPUB / MOBI / AZW3 / FB2 / CBZ 直接读；TXT / PDF 首次打开会抽取文本转成
+            EPUB（TXT 上限 4 MB，PDF 仅文字层、扫描版暂不支持）。所有格式统一排版：
+            标题层级、段距与分隔一致，右侧「目录」可直接跳转章节/卷/诗。
+            像《唐诗三百首》这种把全诗塞进单一段落的 EPUB 会自动重排成
+            「卷 → 诗题 → 作者 → 正文」结构。
           </p>
         </section>
         <section>

@@ -217,6 +217,7 @@ export type EnsureResult = {
   ok: boolean;
   converted?: boolean;
   cached?: boolean;
+  reflowed?: boolean;
   ext?: string;
   error?: string;
   need_calibre?: boolean;

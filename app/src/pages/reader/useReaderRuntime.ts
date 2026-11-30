@@ -11,6 +11,11 @@ import { rangeFromSnippet, sectionCfi } from "../../lib/cfi";
 import type { Runtime } from "./types";
 import { SUPPORTED } from "./types";
 
+// foliate.js 可直接解析的 MOBI 家族：走 mobi.js（isMOBI 按 BOOKMOBI magic
+// 判定，与文件名无关；MOBI.open 纯 JS 解 PDB），无需 sidecar/Calibre 转换。
+const MOBI_EXTS = [".mobi", ".azw", ".azw3", ".prc"];
+const DIRECT_READ_EXTS = MOBI_EXTS;
+
 export function useReaderRuntime(
   key: string,
   hostRef: RefObject<HTMLDivElement | null>,
@@ -23,6 +28,8 @@ export function useReaderRuntime(
     onSaved: (t: string) => void;
     onRuntime: (rt: Runtime) => void;
     onDoc: (doc?: Document) => void;
+    onToc?: (toc: any[]) => void;
+    onStylesReady?: () => void;
   },
 ) {
   // opts 各成员都来自 setState 包装或稳定 useCallback，这里只在 key 变化时重跑
@@ -48,18 +55,38 @@ export function useReaderRuntime(
           throw new Error(`暂不支持打开 ${sourceExt || "该格式"}`);
         }
 
-        // 非 EPUB 先让 sidecar 转成 EPUB，并更新 kb:// 的路径缓存
+        // foliate-js 原生带 mobi.js（isMOBI + MOBI.open，纯 JS 解 MOBI/PDB），
+        // 无需 Calibre / sidecar 转换。kb:// 会把原始文件字节直接喂给 foliate，
+        // 由 makeBook 按 BOOKMOBI magic 自动识别。故 MOBI 类跳过 ensure，直读原文件。
+        // 其余：TXT/PDF 由 sidecar 转 EPUB；EPUB 可能被结构化重排（诗词合集）。
+        const directMobi = MOBI_EXTS.includes(sourceExt);
+        const directRead = DIRECT_READ_EXTS.includes(sourceExt);
         let ensureMs = 0;
         let converted = false;
         let cached = false;
-        if (sourceExt !== ".epub") {
-          opts.onStatus(sourceExt === ".txt" ? "转换 TXT…" : "准备书籍…");
+        let reflowed = false;
+        if (!directRead) {
+          opts.onStatus(
+            sourceExt === ".txt" ? "转换 TXT…"
+              : sourceExt === ".pdf" ? "转换 PDF…"
+              : "准备书籍…",
+          );
           const ts = performance.now();
           const pre = await api.ensure(key);
           ensureMs = Math.round(performance.now() - ts);
           if (!pre.ok) throw new Error(pre.error || "转换失败");
           converted = !!pre.converted;
           cached = !!pre.cached;
+          reflowed = !!pre.reflowed;
+        } else {
+          // 直读书不经 ensure_book（那是写 kb:// 路径缓存的入口），
+          // 这里主动刷新一次路径，避免首启时后台 preload 尚未完成导致 404。
+          opts.onStatus("解析 MOBI…");
+          try {
+            await api.refreshShelf();
+          } catch (e) {
+            console.warn("refresh paths before MOBI open failed", e);
+          }
         }
 
         const el = document.createElement("foliate-view");
@@ -71,13 +98,17 @@ export function useReaderRuntime(
         // 验收脚本要用它选中正文；正常 UI 不依赖
         (window as any).__readerView = el;
 
-        opts.onStatus("解析 EPUB…");
+        opts.onStatus(directMobi ? "解析 MOBI…" : "解析书籍…");
         const t0 = performance.now();
         await view.open(bookUrl(key));
         const tOpen = performance.now();
 
         const oldLoc = typeof m.last?.cfi === "string" ? m.last.cfi : "";
-        const modernCfi = isModernCfi(oldLoc) ? oldLoc : "";
+        // 结构化重排会改变 section 数量与顺序，旧 CFI 的索引已失效：
+        // MOBI 直读则换掉了 Calibre 转换产物，section 结构也变了。
+        // 这两种情况都用百分比定位，避免跳到错误的诗/章节。
+        const structureChanged = reflowed || directMobi;
+        const modernCfi = isModernCfi(oldLoc) && !structureChanged ? oldLoc : "";
         try {
           await view.init(
             modernCfi ? { lastLocation: modernCfi } : { showTextStart: true },
@@ -86,8 +117,19 @@ export function useReaderRuntime(
           // 损坏 CFI 不该挡住打开书
           await view.init({ showTextStart: true });
         }
+        // 重排 / MOBI 直读结构变化后若有旧进度，按百分比落到大致位置并回写新 CFI
+        if (structureChanged && !modernCfi && Number(m.last?.percent || 0) > 0) {
+          try {
+            const frac = Math.min(0.999, Math.max(0, Number(m.last.percent) / 100));
+            await view.goToFraction(frac);
+          } catch {
+            /* 定位失败就停在开头，不影响阅读 */
+          }
+        }
         const tInit = performance.now();
         onDoc(view.renderer.getContents?.()[0]?.doc);
+        // 目录交给上层（重排后的诗词书会有「卷 → 诗」两级结构）
+        opts.onToc?.(view.book?.toc || []);
 
         // 旧 kb: 进度 → CFI。先按文本片段精确找，找不到再按百分比降级。
         let migrated: { cfi: string; kind: "exact" | "fraction"; snippet: string } | null = null;
@@ -145,16 +187,14 @@ export function useReaderRuntime(
           migrateMs = Math.round(performance.now() - ts);
         }
 
-        // PoC 结论：只改字号/行高，不碰 paginator 给 html 的左右 padding。
-        // 快速连切 section 时 foliate 偶尔会在样式表未就绪时抛错，兜住即可。
+        // 统一排版 + 用户配置：样式表由 readerPrefs.buildStyle 生成，覆盖
+        // 所有格式（EPUB/TXT/PDF/MOBI/FB2）的标题/段落/间距/配色；阅读模式
+        // （分页/滚动/双页）走 renderer.setAttribute。二者都在书打开后套用，
+        // 之后用户改设置再由 useReaderPrefs 即时重套，无需重开书。
         try {
-          view.renderer.setStyles([
-            `html, body { font-size: 17px !important; line-height: 1.35 !important; }
-             body { padding-left: 6px !important; padding-right: 6px !important; }
-             p { margin: 0 !important; padding: 0 !important; }`,
-          ]);
+          opts.onStylesReady?.();
         } catch (e) {
-          console.warn("setStyles failed", e);
+          console.warn("apply reader styles failed", e);
         }
 
         const runtime: Runtime = {
@@ -172,6 +212,8 @@ export function useReaderRuntime(
           ensureMs,
           converted,
           cached,
+          reflowed,
+          directMobi,
         };
         if (cancelled) return;
         opts.onRuntime(runtime);

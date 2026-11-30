@@ -15,15 +15,22 @@ export type Runtime = {
   ensureMs: number;
   converted: boolean;
   cached: boolean;
+  reflowed: boolean;
+  directMobi: boolean; // foliate 原生直读，未经 sidecar/Calibre 转换
 };
 
-// .txt 先由 sidecar 转 EPUB 再读；mobi/azw3 走 Calibre（装了才能用）
+// .txt/.pdf 由 sidecar 抽文本转 EPUB；mobi/azw3 走 Calibre（装了才能用）；
+// 诗词合集 EPUB 会被结构化重排。所有格式最终统一渲染为 EPUB。
 export const SUPPORTED = [
   ".epub",
   ".txt",
+  ".text",
+  ".md",
+  ".pdf",
   ".mobi",
   ".azw",
   ".azw3",
+  ".prc",
   ".fb2",
   ".fbz",
   ".cbz",

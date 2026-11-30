@@ -28,12 +28,14 @@ from . import epub as epub_mod
 from . import library as lib_mod
 from . import mobi as mobi_mod
 from . import paths as paths_mod
+from . import reflow as reflow_mod
 from . import zhconv_file as zcf_mod
 
 EPUB_EXT = ".epub"
 TXT_EXT = (".txt", ".text", ".md")
 MOBI_EXT = (".mobi", ".azw", ".azw3", ".prc")
-READABLE_EXT = (EPUB_EXT,) + TXT_EXT + MOBI_EXT
+PDF_EXT = (".pdf",)
+READABLE_EXT = (EPUB_EXT,) + TXT_EXT + MOBI_EXT + PDF_EXT
 
 _DATA = paths_mod.data_dir()
 SHELF_DIR = os.path.join(_DATA, "bookshelf")
@@ -534,15 +536,99 @@ def _mobi_to_epub(path: str) -> dict:
     return {"ok": True, "path": out, "converted": True}
 
 
+def _epub_reflow(path: str) -> dict:
+    """EPUB 若把诗词全塞进一个超长 <p>，重排成有层级目录的规范 EPUB。
+
+    不是这种结构就原样返回（不碰普通小说/散文）；产物落缓存，不修改原文件。
+    """
+    out = _cache_out(path)  # 与 TXT/MOBI 产物同目录、同命名规则；重排产物是 epub，
+                             # 但源也是 epub，需要区分文件名避免覆盖转换缓存。
+    out = out.replace(".epub", ".reflow.epub")
+    try:
+        if _fresh(path, out):
+            det = reflow_mod.detect(path)
+            if det.get("is_dump"):
+                return {"ok": True, "path": out, "converted": True,
+                        "cached": True, "reflowed": True}
+            return {"ok": True, "path": path, "converted": False}
+        res = reflow_mod.reflow(path, out)
+    except Exception as ex:                             # noqa: BLE001
+        return {"ok": True, "path": path, "converted": False,
+                "reflow_error": str(ex)}
+    if res.get("ok") and res.get("need_reflow"):
+        return {"ok": True, "path": out, "converted": True,
+                "cached": False, "reflowed": True,
+                "poems": res.get("poems"), "volumes": res.get("volumes")}
+    # 不是塞单段结构 / 解析失败：原样打开，绝不让重排拖垮正常阅读
+    return {"ok": True, "path": path, "converted": False}
+
+
+def _pdf_to_epub(path: str) -> dict:
+    """用 pypdf 抽取 PDF 文本，按页分章打包成 EPUB。
+
+    PDF 是排版固定格式，这里抽的是纯文本流，图/表/复杂版式会丢失——
+    但能保证在统一阅读器里可读、有目录、排版一致。扫描版（无文本层）
+    会明确提示，不做 OCR（离线环境不引入 OCR 依赖）。
+    """
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return {"ok": False, "error": "缺 pypdf 组件，无法读取 PDF"}
+    out = _cache_out(path)
+    try:
+        if _fresh(path, out):
+            return {"ok": True, "path": out, "converted": True, "cached": True}
+        reader = PdfReader(path)
+        n = len(reader.pages)
+        chapters: list[tuple[str, list[str]]] = []
+        for i, page in enumerate(reader.pages, 1):
+            try:
+                raw = page.extract_text() or ""
+            except Exception:                           # noqa: BLE001
+                raw = ""
+            text = raw.replace("\r\n", "\n").replace("\r", "\n")
+            paras = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+            if not paras:
+                paras = [ln.strip() for ln in text.splitlines() if ln.strip()]
+            if paras:
+                chapters.append((f"第 {i} 页", paras))
+        if not chapters:
+            return {"ok": False, "error": "PDF 没有可提取的文字（可能是扫描版，暂不支持 OCR）"}
+    except Exception as ex:                             # noqa: BLE001
+        return {"ok": False, "error": f"读取 PDF 失败：{ex}"}
+    base = os.path.splitext(os.path.basename(path))[0]
+    made = epub_mod.build_epub(base, "", chapters, out)
+    if not made.get("ok"):
+        return {"ok": False, "error": made.get("error") or "PDF 转 EPUB 失败"}
+    return {"ok": True, "path": out, "converted": True, "pages": n,
+            "chapters": len(chapters)}
+
+
+def reflowed_path(path: str) -> str:
+    """若这份 EPUB 已有有效的重排缓存，返回缓存路径，否则返回原路径。
+
+    供 book.paths 使用：让 kb:// 白名单从源头就指向重排产物，
+    避免 ensure 覆盖后被 refresh_paths 用原始路径改回去。
+    """
+    if os.path.splitext(path)[1].lower() != EPUB_EXT:
+        return path
+    out = _cache_out(path).replace(".epub", ".reflow.epub")
+    if _fresh(path, out):
+        return out
+    return path
+
+
 def ensure_readable(path: str) -> dict:
-    """返回一份「epub.js 能直接读」的 EPUB 路径。失败时带人话错误。"""
+    """返回一份「foliate 能直接读」的 EPUB 路径。失败时带人话错误。"""
     ext = os.path.splitext(path)[1].lower()
     if ext == EPUB_EXT:
-        return {"ok": True, "path": path, "converted": False}
+        return _epub_reflow(path)
     if ext in TXT_EXT:
         return _txt_to_epub(path)
     if ext in MOBI_EXT:
         return _mobi_to_epub(path)
+    if ext in PDF_EXT:
+        return _pdf_to_epub(path)
     return {"ok": False, "error": f"暂不支持的格式：{ext}"}
 
 
