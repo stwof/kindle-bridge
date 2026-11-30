@@ -1,5 +1,5 @@
 // 阅读页组装层：状态都在这里，逻辑在 reader/ 下的 hooks 里。
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BookMeta } from "../lib/core";
 import { useDict } from "./reader/useDict";
 import { useMarks, type MarksTab } from "./reader/useMarks";
@@ -7,6 +7,7 @@ import { usePageTurn } from "./reader/usePageTurn";
 import { useReaderRuntime } from "./reader/useReaderRuntime";
 import { useToc, type TocItem } from "./reader/useToc";
 import { useReaderPrefs } from "./reader/useReaderPrefs";
+import { useReaderViewport } from "./reader/useReaderViewport";
 import ReaderSettings from "./reader/ReaderSettings";
 import type { Runtime } from "./reader/types";
 import { DictCard } from "./reader/DictCard";
@@ -88,6 +89,26 @@ export default function Reader({ book }: { book: BookRef }) {
   const pager = usePageTurn(viewRef);
   const toc = useToc(viewRef);
   const prefs = useReaderPrefs(viewRef);
+  const viewport = useReaderViewport(hostRef, viewRef);
+
+  // F11 切换全屏（浏览器/系统级 fullscreen，应用内按钮等价）
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F11") {
+        e.preventDefault();
+        viewport.toggleFullscreen();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewport.toggleFullscreen]);
+
+  // 书就绪后按当前容器尺寸重排一次，避免切书/首屏时沿用旧尺寸的分页。
+  useEffect(() => {
+    if (rt) viewport.scheduleRender();
+    // rt 每次打开新书都会更换对象，依赖它即可；scheduleRender 稳定
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rt]);
 
   useReaderRuntime(book.key, hostRef, viewRef, {
     onStatus: setStatus,
@@ -124,6 +145,13 @@ export default function Reader({ book }: { book: BookRef }) {
               title="下一页（→ / PageDown / 空格）"
             >
               下一页 ›
+            </button>
+            <button
+              className="mini"
+              onClick={(e) => { e.currentTarget.blur(); viewport.toggleFullscreen(); }}
+              title={viewport.fullscreen ? "退出全屏（F11 / Esc）" : "全屏阅读（F11）"}
+            >
+              {viewport.fullscreen ? "⤡ 退出" : "⤢ 全屏"}
             </button>
           </div>
         )}
