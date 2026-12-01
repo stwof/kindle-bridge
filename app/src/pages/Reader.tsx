@@ -5,12 +5,14 @@ import { useDict } from "./reader/useDict";
 import { useMarks, type MarksTab } from "./reader/useMarks";
 import { usePageTurn } from "./reader/usePageTurn";
 import { useReaderRuntime } from "./reader/useReaderRuntime";
+import { useSearch } from "./reader/useSearch";
 import { useToc, type TocItem } from "./reader/useToc";
 import { useReaderPrefs } from "./reader/useReaderPrefs";
 import { useReaderViewport } from "./reader/useReaderViewport";
 import ReaderSettings from "./reader/ReaderSettings";
 import type { Runtime } from "./reader/types";
 import { DictCard } from "./reader/DictCard";
+import SearchPanel from "./reader/SearchPanel";
 
 type BookRef = { key: string; title: string };
 
@@ -86,6 +88,7 @@ export default function Reader({ book }: { book: BookRef }) {
 
   const dict = useDict(viewRef, setMarksMsg);
   const marks = useMarks(book.key, viewRef, setTab, setMarksMsg);
+  const search = useSearch(viewRef, setMarksMsg);
   const pager = usePageTurn(viewRef);
   const toc = useToc(viewRef);
   const prefs = useReaderPrefs(viewRef);
@@ -281,50 +284,76 @@ export default function Reader({ book }: { book: BookRef }) {
             >
               笔记 {marks.annots.length}
             </button>
+            <button
+              className={tab === "search" ? "on" : ""}
+              onClick={() => setTab("search")}
+            >
+              搜索
+            </button>
           </div>
 
           {marksMsg && <p className="marks-msg">{marksMsg}</p>}
 
-          <ul className="marks-list">
-            {tab === "bookmarks" &&
-              marks.bookmarks.map((b) => (
-                <li key={b.id}>
-                  <button className="del" onClick={() => marks.removeBookmark(b.id)}>
-                    ×
-                  </button>
-                  <button className="jump" onClick={() => marks.jumpTo(b.cfi)}>
-                    {b.excerpt || b.chapter || "书签"}
-                  </button>
-                  <div className="meta">
-                    {b.chapter}
-                    {b.created_at
-                      ? ` · ${new Date(b.created_at * 1000).toLocaleString()}`
-                      : ""}
-                  </div>
-                </li>
-              ))}
+          {tab === "search" ? (
+            <SearchPanel
+              query={search.query}
+              onQueryChange={search.setQuery}
+              onSearchLocal={() => search.searchLocal(search.query)}
+              onSearchBook={() => search.searchBook(search.query)}
+              onCancel={search.cancel}
+              onJump={search.jumpTo}
+              scope={search.scope}
+              localHits={search.localHits}
+              bookGroups={search.bookGroups}
+              searching={search.searching}
+              cancelled={search.cancelled}
+              error={search.error}
+              hitCount={search.hitCount}
+              truncated={search.truncated}
+              progress={search.progress}
+            />
+          ) : (
+            <ul className="marks-list">
+              {tab === "bookmarks" &&
+                marks.bookmarks.map((b) => (
+                  <li key={b.id}>
+                    <button className="del" onClick={() => marks.removeBookmark(b.id)}>
+                      ×
+                    </button>
+                    <button className="jump" onClick={() => marks.jumpTo(b.cfi)}>
+                      {b.excerpt || b.chapter || "书签"}
+                    </button>
+                    <div className="meta">
+                      {b.chapter}
+                      {b.created_at
+                        ? ` · ${new Date(b.created_at * 1000).toLocaleString()}`
+                        : ""}
+                    </div>
+                  </li>
+                ))}
 
-            {tab === "annots" &&
-              marks.annots.map((a) => (
-                <li key={a.id}>
-                  <button className="del" onClick={() => marks.removeAnnotation(a.id)}>
-                    ×
-                  </button>
-                  <button className="jump" onClick={() => marks.jumpTo(a.cfi)}>
-                    {a.text}
-                  </button>
-                  {a.note && <div className="meta">{a.note}</div>}
-                  <div className="meta">{a.chapter}</div>
-                </li>
-              ))}
+              {tab === "annots" &&
+                marks.annots.map((a) => (
+                  <li key={a.id}>
+                    <button className="del" onClick={() => marks.removeAnnotation(a.id)}>
+                      ×
+                    </button>
+                    <button className="jump" onClick={() => marks.jumpTo(a.cfi)}>
+                      {a.text}
+                    </button>
+                    {a.note && <div className="meta">{a.note}</div>}
+                    <div className="meta">{a.chapter}</div>
+                  </li>
+                ))}
 
-            {tab === "bookmarks" && marks.bookmarks.length === 0 && (
-              <li className="empty">还没有书签</li>
-            )}
-            {tab === "annots" && marks.annots.length === 0 && (
-              <li className="empty">选中正文后点「✎ 笔记」</li>
-            )}
-          </ul>
+              {tab === "bookmarks" && marks.bookmarks.length === 0 && (
+                <li className="empty">还没有书签</li>
+              )}
+              {tab === "annots" && marks.annots.length === 0 && (
+                <li className="empty">选中正文后点「✎ 笔记」</li>
+              )}
+            </ul>
+          )}
         </div>
       </aside>
     </div>

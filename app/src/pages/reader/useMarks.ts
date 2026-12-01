@@ -4,7 +4,7 @@ import type { MutableRefObject } from "react";
 import { api, type Annotation, type Bookmark } from "../../lib/core";
 import { sectionCfi } from "../../lib/cfi";
 
-export type MarksTab = "bookmarks" | "annots";
+export type MarksTab = "bookmarks" | "annots" | "search";
 
 export function useMarks(
   key: string,

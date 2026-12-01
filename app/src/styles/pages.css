@@ -451,6 +451,87 @@
   color: #ef4444;
 }
 
+/* ---- 阅读面板：搜索（F-01）---- */
+.search-panel {
+  display: grid;
+  gap: 8px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #a5b4fc;
+  box-shadow: 0 0 0 3px #4f46e51f;
+}
+
+.search-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.search-actions button {
+  flex: 1;
+  padding: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--soft);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.search-actions button:hover {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+}
+
+.search-actions .search-cancel {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-color: #fca5a5;
+  color: var(--danger);
+  background: transparent;
+}
+
+.search-results {
+  max-height: 320px;
+}
+
+.search-group {
+  font-size: var(--fs-xs);
+  color: var(--primary-strong);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* 命中片段：excerpt 的 pre/post 各 50 字，允许换行不撑破侧栏 */
+.search-hit {
+  display: block;
+  -webkit-line-clamp: 4;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.search-excerpt mark {
+  background: #fef08a;
+  color: var(--text);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
 /* ---- 阅读面板：查词卡片 ---- */
 .dict-card {
   position: relative;

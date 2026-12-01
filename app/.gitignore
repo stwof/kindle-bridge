@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# F-01 验证脚本的临时构建目录（_test/f01-harness-lib.mjs 运行时生成）
+.f01-harness
+.f01-harness-*
