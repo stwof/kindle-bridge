@@ -891,6 +891,15 @@ def _respond(payload: dict) -> None:
 
 def main() -> int:
     svc.ensure_dirs()
+    # 装用户插件（声明式 JSON manifest，不执行插件代码）。
+    # 必须在此之前完成：dictdata 扩展点会替换查词词表，freebooks 扩展点会注入
+    # 书源，theme/convert 扩展点在首个业务调用时读取——漏调会让插件静默不生效。
+    # 失败已隔离，不影响 sidecar 启动。
+    try:
+        from desktop import plugins as plugins_mod
+        plugins_mod.bootstrap()
+    except Exception:  # noqa: BLE001 - 插件失败不能拖垮 sidecar
+        traceback.print_exc(file=sys.stderr)
     # 启动即告诉 Rust 就绪；前端不必等第一次业务调用
     _respond({"event": "ready", "data": {"version": VERSION}})
     for line in sys.stdin:

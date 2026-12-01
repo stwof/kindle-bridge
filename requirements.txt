@@ -15,6 +15,10 @@ opencc-python-reimplemented>=0.1.7
 # 固定小版本避免 2.x 的 theme API 变更影响界面；Pillow 是其唯一依赖。
 ttkbootstrap>=1.10,<1.11
 
+# PDF 文本层抽取（BSD-3-Clause）：kindle/reader.py 的 _pdf_to_epub 用它读 PDF。
+# 缺失时 PDF 打开会返回「缺 pypdf 组件，无法读取 PDF」。纯 Python，无需编译器。
+pypdf>=4.0
+
 # ---------------------------------------------------------------------------
 # 说明：其余依赖全部是 Python 标准库，无需安装：
 #   ctypes   —— 直连 Kindle 的 USB 大容量存储（Windows）
