@@ -522,6 +522,20 @@ python _test/run-regression.py --only reader tts 桌面
 桌面版回归不再需要浏览器或端口。公版书库那组要联网，在带 SSL 中间人代理的环境里
 会以 `CERTIFICATE_VERIFY_FAILED` 失败 —— 脚本会标成「环境受限」而不是算代码有问题。
 
+**Tauri 版阅读器测试（浏览器实测）**：
+
+```bash
+python _test/run-regression.py --only 搜索        # 跑搜索相关的前端实测
+python _test/run-regression.py --quick --only 搜索  # 跳过（浏览器实测较慢）
+```
+
+搜索功能（Tauri 版）在前端用 foliate 的 `view.search()` 完成，**后端零改动**，因此它的验证
+是「起真实 Edge + CDP 连真实 EPUB」的浏览器实测，而不是 Python 单测。覆盖去抖时序、搜索取消、
+跳转落点精度、命中数上限边界、CBZ 漫画边界、英文大小写不敏感、正文区宽度恒定。
+
+样本由 `_test/v01/gen_fixtures.py` 生成（命中数精确可控的 EPUB、漫画 CBZ、多节大书），
+生成物不入版本库，缺了跑一次该脚本即可重建。
+
 **单独跑某一项**：
 
 ```bash
