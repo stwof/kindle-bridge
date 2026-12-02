@@ -166,8 +166,9 @@ for await (const r of view.search({ query: "春江" })) {
 ```
 
 **⚠️ 两处易错点（源码实测，勿凭印象写）**：
-- **`r` 顶层没有 `progress` 字段**。`view.js:524` 的 `#searchBook` 内部会 `yield { progress }`，但外层 `search()` 的 `for await` 循环**只透传 `{label, subitems}` 与 `'done'`**（`view.js:551-558`）—— 进度对象在内部被吃掉，**外层拿不到**。
-  → **进度 UI 的正确做法**：自己按已收到的分组数估算（`已搜章节数 / book.sections.length`），或直接显示「已找到 N 处」而不做百分比进度条。**不要写 `if (r.progress)` 这段 —— 它永远不成立。**
+- **`r` 的顶层有 `progress` 字段**。`view.js:525` 的 `#searchBook` 内部先 `yield { progress }`（分母是 **section 数**，不是命中数），这个对象**没有 `subitems`** → 走 `search()` 外层的 else 分支 → 被 `yield result` **原样透出**（`view.js:553-560`）。所以消费时要按形态分派：`typeof r === 'string'`（`'done'` 收尾）/ `r.progress !== undefined`（进度）/ `r.subitems`（全书模式的分组命中）/ `r.cfi`（单 section 模式的逐条命中）。
+  → **进度 UI 直接用 `r.progress` 即可**；`progress` 缺失时再按已收到的分组数自行估算。
+  ⚠️ **不要用 `if (r.subitems)` 之外的条件去"排除"进度对象** —— 进度对象和分组对象走的是同一个 for-await 循环，先判 `r.subitems` 再判 `r.progress` 的顺序才对。
 - **`r.label` 来自 `this.#tocProgress.getProgress(result.index)?.label ?? ''`**（`view.js:552`），**无 TOC 的书会得到空串**（不报错，只是章节名为空）。UI 需容错：label 为空时用「第 N 节」兜底。
 
 `excerpt` 结构由 `search.js:6 makeExcerpt` 给出：`{ pre, match, post }`，**pre/post 各 50 字**（`search.js:2 CONTEXT_LENGTH = 50`），已含章节外的上下文，UI 可直接展示。
@@ -175,7 +176,7 @@ for await (const r of view.search({ query: "春江" })) {
 **接法（四步）**：
 
 1. **新建 `app/src/pages/reader/useSearch.ts`**（约 150 行）：
-   - `search(query)`：`for await (const r of viewRef.current.search({ query }))` 消费 generator；`r.subitems` 时把该节命中 push 进结果数组并记下 `r.label`（章节名，为空则兜底「第 N 节」）；`r === 'done'` 时结束。**不读 `r.progress`**（见上方易错点）。
+   - `search(query)`：`for await (const r of viewRef.current.search({ query }))` 消费 generator；**按形态分派**（顺序重要）：`r === 'done'` → 结束；`r.subitems` → 该节命中 push 进结果数组并记下 `r.label`（章节名，为空则兜底「第 N 节」）；`r.progress !== undefined` → 更新进度百分比；`r.cfi` → 单 section 模式的逐条命中。
    - **消费 generator 天然是异步分片的**：`view.search` 内部每节 `await createDocument()`，节与节之间让出事件循环 → **不卡 UI**。这是方案 A 相对方案 B 的关键优势，不需要额外的分片调度代码。
    - **命中数上限**：`MAX_HITS = 500`。超限时 `break` 掉 generator（async generator 支持 `break` 提前终止，`for await` 会调用 `generator.return()`）→ 界面显示「已显示前 500 处，请细化关键词」。
    - **取消**：新查询开始时先 `break` 掉上一次未完成的 generator（保存 generator 引用），避免旧结果串台。
@@ -184,7 +185,7 @@ for await (const r of view.search({ query: "春江" })) {
 2. **命中结果列表 UI（新建 `app/src/pages/reader/SearchPanel.tsx`）**：
    - 结果项展示 `章节名 · 前 50 字 / 命中词 / 后 50 字`（`excerpt.pre/match/post` 直接用，**不需自己截取**）。
    - 同章节的多个命中折叠为一组（`view.search` 本来就是按节 yield 的 `subitems`，天然分组）。
-   - 搜索中显示「已找到 N 处」（**不用 `r.progress`** —— 外层拿不到该字段，见上方易错点；如需进度条则按已收到的分组数自行估算）。
+   - 搜索中显示进度百分比（**用 `r.progress`**，分母是 section 数不是命中数 —— 措辞要写成「已扫描 N%」，别让用户误解为「已找到 N%」）；`r.progress` 缺失时退回「已找到 N 处」。
 
 3. **跳转**：`view.search` 已经产出 `cfi` → 直接 `view.goTo(cfi)` 即可精确定位，**无需 `rangeFromSnippet` 反查**（那是方案 B 才需要的）。跳转后 foliate 会自动给命中处加 `SEARCH_PREFIX` 标注并描边（`view.js:547` 调用 `addAnnotation`）→ **搜索命中自带高亮，不用额外画**。清理用 `view.clearSearch()`（`view.js:564`）。
 

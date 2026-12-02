@@ -53,3 +53,9 @@ _test/_updater-config.json
 # ---- 全新环境走查产物（截图/报告留本地，不进版本库）----
 _test/_fresh-shots/
 _test/_fresh-install/
+
+# ---- 前端浏览器实测产物（Edge CDP 跑 foliate 搜索时生成）----
+# harness 构建产物与浏览器 profile，含大量缓存文件，只在本地用
+app/.v01-panel/
+app/.v01-profile*/
+_test/v01/fixtures/
