@@ -176,11 +176,14 @@ export function useSearch(
       try {
         const matcher = searchMatcher(textWalker, { defaultLocale: "zh" });
         for (const { range, excerpt } of matcher(doc, q)) {
-          hits.push({ cfi: view.getCFI(index, range), excerpt, label });
+          // 命中数「超出」上限才算截断。正好等于上限时结果是完整的，
+          // 不该弹「已显示前 500 处」——那是误导用户去细化本不需要细化的关键词。
+          // 判据与全书搜索一致：收满 500 条后又来了下一条，才算真的被截断。
           if (hits.length >= MAX_HITS) {
             setTruncated(true);
             break;
           }
+          hits.push({ cfi: view.getCFI(index, range), excerpt, label });
         }
       } catch (e) {
         console.warn("local search failed", e);
@@ -257,14 +260,20 @@ export function useSearch(
           if (!Array.isArray(r.subitems)) continue;
           const label = groupLabel(view, r.label, r.subitems[0]?.cfi);
           const hits: SearchHit[] = [];
+          // 超出上限才算截断：正好 500 条时结果是完整的，不该提示「已显示前 500 处」。
+          // 判据是「还有第 501 条」——即收满 500 条后又来了下一条，才算真的被截断。
+          let overflow = false;
           for (const s of r.subitems) {
-            if (count >= MAX_HITS) break;
+            if (count >= MAX_HITS) {
+              overflow = true;
+              break;
+            }
             hits.push({ cfi: s.cfi, excerpt: s.excerpt, label });
             count += 1;
           }
           setBookGroups((prev) => [...prev, { label, hits }]);
           setHitCount(count);
-          if (count >= MAX_HITS) {
+          if (overflow) {
             setTruncated(true);
             break;
           }
@@ -300,16 +309,19 @@ export function useSearch(
 
   /** 跳到命中位置 */
   const jumpTo = useCallback(
-    (cfi: string) => {
+    async (cfi: string) => {
       const view = viewRef.current;
       if (!view || !cfi) return;
       try {
-        void view.goTo(cfi);
+        // goTo 是异步的，必须 await —— 只 try/catch 同步异常的话，
+        // 异步 rejection 会被完全吞掉，用户点了命中正文纹丝不动且没有任何提示。
+        await view.goTo(cfi);
       } catch (e) {
         console.warn("jump failed", e);
+        onNotice("跳转失败，可能定位已失效");
       }
     },
-    [viewRef],
+    [viewRef, onNotice],
   );
 
   // 卸载/换书：停掉扫描，清掉手动加的标注

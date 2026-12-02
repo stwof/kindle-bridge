@@ -27,7 +27,7 @@ export default function SearchPanel({
   onSearchLocal: () => void;
   onSearchBook: () => void;
   onCancel: () => void;
-  onJump: (cfi: string) => void;
+  onJump: (cfi: string) => void | Promise<void>;
   scope: SearchScope;
   localHits: SearchHit[];
   bookGroups: SearchGroup[];
@@ -53,6 +53,7 @@ export default function SearchPanel({
         className="search-input"
         value={query}
         placeholder="搜索书内文字…"
+        aria-label="搜索书内文字"
         onChange={(e) => onQueryChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -63,10 +64,10 @@ export default function SearchPanel({
       />
       <div className="search-actions">
         {/* 搜索中仍可点：新搜索会取消上一次（hook 内已处理），只有「取消」是禁用态的终点 */}
-        <button onClick={onSearchLocal}>搜索当前节</button>
-        <button onClick={onSearchBook}>搜索全书</button>
+        <button type="button" onClick={onSearchLocal}>搜索当前节</button>
+        <button type="button" onClick={onSearchBook}>搜索全书</button>
         {searching && (
-          <button className="search-cancel" onClick={onCancel}>
+          <button type="button" className="search-cancel" onClick={onCancel}>
             取消
           </button>
         )}
@@ -93,8 +94,9 @@ export default function SearchPanel({
             {g.hits.map((h, hi) => (
               <button
                 key={`${gi}-${hi}-${h.cfi}`}
+                type="button"
                 className="jump search-hit"
-                onClick={() => onJump(h.cfi)}
+                onClick={() => void onJump(h.cfi)}
                 title={h.label}
               >
                 <span className="search-excerpt">
