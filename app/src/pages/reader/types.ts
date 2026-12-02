@@ -16,6 +16,35 @@ export type SearchGroup = { label: string; hits: SearchHit[] };
 // 搜索档位：local=当前节（默认），book=全书。
 export type SearchScope = "local" | "book";
 
+// ---------------------------------------------------------------------------
+// 视觉高亮（F-02）
+// ---------------------------------------------------------------------------
+
+/**
+ * 高亮绘制器。名字与 foliate Overlayer 的静态方法一一对应
+ * （overlayer.js: highlight / underline / squiggly / strikethrough / outline）。
+ * 注意拼写是 strikethrough，不是 strikeout。
+ */
+export type HighlightStyle =
+  | "highlight"
+  | "underline"
+  | "squiggly"
+  | "strikethrough"
+  | "outline";
+
+/**
+ * 色板条目。同一色在浅色/深色主题下用不同的十六进制值 ——
+ * 浅色主题要亮而饱和（白底上一条淡黄几乎看不见），
+ * 深色主题要够亮（深底上太暗的颜色糊在背景里）。
+ * 落库时存 light 版（见 readerPrefs.resolveHighlightColor 的主题适配）。
+ */
+export type HighlightPaletteEntry = {
+  id: string;
+  label: string;
+  light: string;
+  dark: string;
+};
+
 export type Runtime = {
   sections: number;
   pages: number;

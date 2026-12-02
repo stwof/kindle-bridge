@@ -61,18 +61,23 @@ export function useMarks(
     await refreshMarks();
   }, [key, viewRef, onNotice, setTab, refreshMarks]);
 
-  const addNote = useCallback(async () => {
+  /**
+   * 加一条纯文本笔记（不画高亮）。
+   * 返回是否成功 —— 调用方需要据此刷新高亮列表：笔记和高亮存在同一份
+   * annotations.json 里，列表要显示高亮就不能各拉一份。
+   */
+  const addNote = useCallback(async (): Promise<boolean> => {
     const v = viewRef.current;
     const contents = v?.renderer?.getContents?.()[0];
     const doc: Document | undefined = contents?.doc;
     if (!v || !doc) {
       onNotice("正文还没准备好");
-      return;
+      return false;
     }
     const text = (doc.getSelection()?.toString() || "").trim();
     if (!text) {
       onNotice("先在正文里选中一段文字");
-      return;
+      return false;
     }
     let cfi = "";
     try {
@@ -89,11 +94,12 @@ export function useMarks(
     );
     if (!res.ok) {
       onNotice(res.error || "添加笔记失败");
-      return;
+      return false;
     }
     onNotice("已记笔记");
     setTab("annots");
     await refreshMarks();
+    return true;
   }, [key, viewRef, onNotice, setTab, refreshMarks]);
 
   const removeBookmark = useCallback(

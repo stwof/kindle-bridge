@@ -59,3 +59,8 @@ _test/_fresh-install/
 app/.v01-panel/
 app/.v01-profile*/
 _test/v01/fixtures/
+
+# ---- 视觉高亮（F-02）实测产物 ----
+# harness 构建产物（app/.f01-harness-* 已在 app/.gitignore）与样本
+app/.f01-harness*/
+_test/f02/fixtures/

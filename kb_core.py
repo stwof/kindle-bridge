@@ -332,6 +332,19 @@ def m_annotation_add(params: dict) -> dict:
         cfi=str(params.get("cfi") or ""),
         note=str(params.get("note") or ""),
         chapter=str(params.get("chapter") or ""),
+        color=str(params.get("color") or ""),
+        style=str(params.get("style") or "highlight"),
+    )
+
+
+@method("annotation.style")
+def m_annotation_style(params: dict) -> dict:
+    """只改高亮的颜色/样式（F-02），不动 id 与内容。"""
+    return svc.reader_mod.update_annot_style(
+        str(params.get("key") or ""),
+        str(params.get("id") or ""),
+        color=str(params.get("color") or ""),
+        style=str(params.get("style") or "highlight"),
     )
 
 

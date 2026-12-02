@@ -713,33 +713,93 @@ def load_annots() -> dict:
         return _read_json(ANNOT_PATH)
 
 
+# 高亮样式与色板（前端 useHighlights / readerPrefs 共用同一套取值）。
+# style 是 foliate Overlayer 的绘制器名；color 是十六进制色值，空串=用默认色。
+_HL_STYLES = ("highlight", "underline", "squiggly", "strikethrough", "outline")
+
+
+def _norm_style(style: str) -> str:
+    """未知样式退回默认的填充高亮，避免前端拿到脏值画不出来。"""
+    s = (style or "").strip().lower()
+    return s if s in _HL_STYLES else "highlight"
+
+
+def _norm_color(color: str) -> str:
+    """色值只接受 #rgb / #rrggbb，其余一律当默认色（空串）。"""
+    c = (color or "").strip().lower()
+    if c and all(ch in "0123456789abcdef" for ch in c[1:]) and c[0] == "#" \
+            and len(c) in (4, 7):
+        return c
+    return ""
+
+
 def annots_of(key: str) -> list[dict]:
-    return list(load_annots().get(key) or [])
+    """取某本书的标注。旧记录没有 color/style 字段，这里补默认值返回，
+    **不重写历史文件**（写盘只在新增/删除时发生，那次会带上默认值）。"""
+    out = []
+    for a in load_annots().get(key) or []:
+        item = dict(a)
+        item["color"] = _norm_color(item.get("color", ""))
+        item["style"] = _norm_style(item.get("style", ""))
+        out.append(item)
+    return out
 
 
-def add_annot(key: str, text: str, cfi: str = "", note: str = "", chapter: str = "") -> dict:
+def add_annot(key: str, text: str, cfi: str = "", note: str = "",
+              chapter: str = "", color: str = "", style: str = "highlight") -> dict:
     if not _KEY_RE.match(key or ""):
         return {"ok": False, "error": "无效的书目标识"}
     text = (text or "").strip()
     if not text:
         return {"ok": False, "error": "标注内容为空"}
     item = {
+        # id 只由 key|cfi|text 决定：改颜色/样式不该换 id（否则「改样式」
+        # 会变成「删一条旧的、加一条新的」）。
         "id": hashlib.sha1(f"{key}|{cfi}|{text}".encode("utf-8")).hexdigest()[:12],
         "text": text[:2000],
         "cfi": cfi,
         "note": (note or "").strip()[:2000],
         "chapter": chapter,
+        "color": _norm_color(color),
+        "style": _norm_style(style),
         "at": int(time.time()),
     }
     with _lock:
         data = _read_json(ANNOT_PATH)
         lst = data.get(key) or []
-        if not any(a.get("id") == item["id"] for a in lst):
+        # 同一条（id 相同 = 同一本书同一段文字）只存一份。
+        # 已存在时返回**文件里实际那条**，而不是本次新构造的 —— 返回值应该是事实，
+        # 否则前端会把「已有黄色高亮」误当成「新建的默认色条目」而显示错。
+        existing = next((a for a in lst if a.get("id") == item["id"]), None)
+        if existing is None:
             lst.insert(0, item)
+            saved = item
+        else:
+            saved = existing
         data[key] = lst
         if not _write_json(ANNOT_PATH, data):
             return {"ok": False, "error": "写不进书架目录，检查磁盘权限"}
-    return {"ok": True, "item": item}
+    return {"ok": True, "item": saved}
+
+
+def update_annot_style(key: str, annot_id: str, color: str = "",
+                        style: str = "highlight") -> dict:
+    """只改样式（颜色/绘制器），不动 id、不动文本与 CFI。"""
+    if not _KEY_RE.match(key or ""):
+        return {"ok": False, "error": "无效的书目标识"}
+    with _lock:
+        data = _read_json(ANNOT_PATH)
+        lst = data.get(key) or []
+        hit = next((a for a in lst if a.get("id") == annot_id), None)
+        if hit is None:
+            return {"ok": False, "error": "标注不存在"}
+        hit["color"] = _norm_color(color)
+        hit["style"] = _norm_style(style)
+        hit["updated_at"] = int(time.time())
+        data[key] = lst
+        if not _write_json(ANNOT_PATH, data):
+            return {"ok": False, "error": "写不进书架目录，检查磁盘权限"}
+    return {"ok": True, "item": hit}
 
 
 def remove_annot(key: str, annot_id: str) -> bool:

@@ -34,6 +34,7 @@ const METHODS: &[(&str, u64)] = &[
     ("bookmark.remove", 20),
     ("annotation.list", 20),
     ("annotation.add", 20),
+    ("annotation.style", 20),
     ("annotation.remove", 20),
     ("overview", 20),
     ("highlights", 20),

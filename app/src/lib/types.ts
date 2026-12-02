@@ -46,6 +46,10 @@ export type Annotation = {
   note: string;
   chapter: string;
   at: number;
+  /** 高亮颜色（#rgb/#rrggbb）。旧记录没有这字段 —— 空串表示用默认色。 */
+  color?: string;
+  /** 高亮绘制器：highlight/underline/squiggly/strikethrough/outline。 */
+  style?: string;
 };
 
 export type DictResult = {

@@ -11,10 +11,25 @@ import {
   type ReaderPrefs,
 } from "./readerPrefs";
 
-export function useReaderPrefs(viewRef: MutableRefObject<any>) {
+export function useReaderPrefs(
+  viewRef: MutableRefObject<any>,
+  /**
+   * 样式已套用到正文之后的回调。
+   *
+   * 为什么需要它：foliate 的 `renderer.setStyles()` **不会**重绘 overlay ——
+   * 它调的是 section 内部的 `view.expand()`，而不是 paginator 那个带
+   * `overlayer.redraw()` 的 `#expand()`。所以改字号/行高/字体后，
+   * overlay 里的矩形还是旧坐标 → 高亮与文字错位。
+   * 高亮层收到这个回调后重放当前节的高亮即可修正。
+   */
+  onStylesApplied?: (p: ReaderPrefs) => void,
+) {
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadPrefs());
   // ref 保存最新值：运行时回调可能捕获旧闭包，这里始终读 ref
   const prefsRef = useRef<ReaderPrefs>(prefs);
+  // 回调同样走 ref：避免把外部回调塞进 apply 的依赖里导致 apply 频繁重建
+  const onStylesRef = useRef(onStylesApplied);
+  onStylesRef.current = onStylesApplied;
 
   /** 把当前配置施加到 view（书刚打开、或参数变化时调用）。 */
   const apply = useCallback(
@@ -34,6 +49,9 @@ export function useReaderPrefs(viewRef: MutableRefObject<any>) {
       } catch (e) {
         console.warn("apply reader prefs failed", e);
       }
+      // 样式生效后通知外部：字号/行高变化会让正文重排，
+      // overlay 需要跟着重绘（foliate 自己不做）。
+      onStylesRef.current?.(p);
     },
     [viewRef],
   );

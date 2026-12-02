@@ -451,6 +451,30 @@
   color: #ef4444;
 }
 
+/* ---- 划词高亮设置（F-02）---- */
+.hl-swatches {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hl-swatches .swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  color: #1f2430;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hl-swatches .swatch.on {
+  border-color: var(--text);
+}
+
 /* ---- 阅读面板：搜索（F-01）---- */
 .search-panel {
   display: grid;

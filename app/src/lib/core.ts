@@ -147,13 +147,21 @@ export const api = {
       error?: string;
     }>("classics.build", { id, target }),
   annotations: (key: string) => coreCall<Annotation[]>("annotation.list", { key }),
-  addAnnotation: (key: string, text: string, cfi: string, chapter: string) =>
+  addAnnotation: (key: string, text: string, cfi: string, chapter: string,
+                   color?: string, style?: string) =>
     coreCall<{ ok: boolean; item?: Annotation; error?: string }>("annotation.add", {
       key,
       text,
       cfi,
       chapter,
+      color: color ?? "",
+      style: style ?? "highlight",
     }),
+  setAnnotationStyle: (key: string, id: string, color: string, style: string) =>
+    coreCall<{ ok: boolean; item?: Annotation; error?: string }>(
+      "annotation.style",
+      { key, id, color, style },
+    ),
   removeAnnotation: (key: string, id: string) =>
     coreCall<{ ok: boolean }>("annotation.remove", { key, id }),
   lookup: (word: string) => coreCall<DictResult>("dict.lookup", { word }),

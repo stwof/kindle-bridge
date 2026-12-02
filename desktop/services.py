@@ -271,8 +271,16 @@ def remove_bookmark(key: str, bid: str) -> bool:
     return reader_mod.remove_bookmark(key, bid)
 
 
-def add_annotation(key: str, text: str, loc: str, chapter: str) -> dict:
-    return reader_mod.add_annot(key, text, cfi=loc, chapter=chapter)
+def add_annotation(key: str, text: str, loc: str, chapter: str,
+                   color: str = "", style: str = "highlight") -> dict:
+    return reader_mod.add_annot(key, text, cfi=loc, chapter=chapter,
+                                color=color, style=style)
+
+
+def update_annotation_style(key: str, annot_id: str, color: str = "",
+                            style: str = "highlight") -> dict:
+    """只改高亮的颜色/样式，不动 id 与内容。"""
+    return reader_mod.update_annot_style(key, annot_id, color=color, style=style)
 
 
 def dict_lookup(word: str) -> dict:

@@ -9,6 +9,7 @@ import { useSearch } from "./reader/useSearch";
 import { useToc, type TocItem } from "./reader/useToc";
 import { useReaderPrefs } from "./reader/useReaderPrefs";
 import { useReaderViewport } from "./reader/useReaderViewport";
+import { useHighlights } from "./reader/useHighlights";
 import ReaderSettings from "./reader/ReaderSettings";
 import type { Runtime } from "./reader/types";
 import { DictCard } from "./reader/DictCard";
@@ -91,8 +92,31 @@ export default function Reader({ book }: { book: BookRef }) {
   const search = useSearch(viewRef, setMarksMsg);
   const pager = usePageTurn(viewRef);
   const toc = useToc(viewRef);
-  const prefs = useReaderPrefs(viewRef);
+  // 样式变化 → 高亮重放。
+  // foliate 的 setStyles 不会 redraw overlay（改字号会让高亮与文字错位），
+  // 所以 prefs 变化后要通知高亮层重放当前节。
+  // 用 ref 承接：prefs hook 在 highlights hook 之前创建，
+  // 直接互传会形成循环依赖。
+  const highlightReplayRef = useRef<(() => void) | undefined>(undefined);
+  const prefs = useReaderPrefs(viewRef, () => {
+    highlightReplayRef.current?.();
+  });
   const viewport = useReaderViewport(hostRef, viewRef);
+  // 高亮层：颜色/样式跟着阅读设置走
+  const highlights = useHighlights(
+    book.key,
+    viewRef,
+    prefs.prefs.theme,
+    prefs.prefs.highlightColor,
+    prefs.prefs.highlightStyle,
+    setMarksMsg,
+    prefs.prefs.bgColor,
+  );
+  // 把「重放当前节」交给 prefs 回调（ref 中转，避免两个 hook 循环依赖）
+  highlightReplayRef.current = () => {
+    // 防抖版：拖字号滑块会连续触发 setStyles
+    highlights.scheduleReplay();
+  };
 
   // F11 切换全屏（浏览器/系统级 fullscreen，应用内按钮等价）
   useEffect(() => {
@@ -123,6 +147,8 @@ export default function Reader({ book }: { book: BookRef }) {
     onDoc: (doc) => {
       dict.onDocReady(doc);
       pager.onDocReady(doc);
+      // 高亮层要绑 mouseup（划词即显色），doc 换了要重新绑
+      highlights.onDocReady(doc);
     },
     onToc: (items) => toc.load(items as TocItem[]),
     onStylesReady: prefs.applyReady,
@@ -282,7 +308,7 @@ export default function Reader({ book }: { book: BookRef }) {
               className={tab === "annots" ? "on" : ""}
               onClick={() => setTab("annots")}
             >
-              笔记 {marks.annots.length}
+              笔记 {highlights.records.length}
             </button>
             <button
               className={tab === "search" ? "on" : ""}
@@ -333,23 +359,26 @@ export default function Reader({ book }: { book: BookRef }) {
                 ))}
 
               {tab === "annots" &&
-                marks.annots.map((a) => (
+                highlights.records.map((a) => (
                   <li key={a.id}>
-                    <button className="del" onClick={() => marks.removeAnnotation(a.id)}>
+                    <button className="del" onClick={() => highlights.remove(a.id)}>
                       ×
                     </button>
                     <button className="jump" onClick={() => marks.jumpTo(a.cfi)}>
                       {a.text}
                     </button>
                     {a.note && <div className="meta">{a.note}</div>}
-                    <div className="meta">{a.chapter}</div>
+                    <div className="meta">
+                      {a.chapter}
+                      {a.broken ? " · 定位失效" : ""}
+                    </div>
                   </li>
                 ))}
 
               {tab === "bookmarks" && marks.bookmarks.length === 0 && (
                 <li className="empty">还没有书签</li>
               )}
-              {tab === "annots" && marks.annots.length === 0 && (
+              {tab === "annots" && highlights.records.length === 0 && (
                 <li className="empty">选中正文后点「✎ 笔记」</li>
               )}
             </ul>

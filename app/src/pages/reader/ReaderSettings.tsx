@@ -2,7 +2,10 @@
 // 参数改动即时套用（经 patch → apply），并持久化到 localStorage。
 import { useState } from "react";
 import {
+  HIGHLIGHT_PALETTE,
+  HIGHLIGHT_STYLES,
   READER_THEMES,
+  paletteSwatch,
   type ReaderPrefs,
   type ReaderThemeId,
 } from "./readerPrefs";
@@ -170,6 +173,40 @@ export default function ReaderSettings({ prefs, patch, reset }: Props) {
               </label>
             </div>
           )}
+
+          <div className="settings-row">
+            <span className="settings-label">划词样式</span>
+            <div className="seg">
+              {HIGHLIGHT_STYLES.map((s) => (
+                <button
+                  key={s.id}
+                  className={prefs.highlightStyle === s.id ? "on" : ""}
+                  onClick={() => patch({ highlightStyle: s.id })}
+                  title={s.label}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <span className="settings-label">划词颜色</span>
+            <div className="hl-swatches">
+              {HIGHLIGHT_PALETTE.map((c) => (
+                <button
+                  key={c.id}
+                  className={prefs.highlightColor === c.id ? "swatch on" : "swatch"}
+                  style={{ background: paletteSwatch(c.id, prefs.theme) }}
+                  onClick={() => patch({ highlightColor: c.id })}
+                  title={c.label}
+                  aria-label={`划词颜色 ${c.label}`}
+                >
+                  {prefs.highlightColor === c.id ? "✓" : ""}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="settings-foot">
             <button className="reset" onClick={reset}>恢复默认</button>
