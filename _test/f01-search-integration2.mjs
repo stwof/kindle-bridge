@@ -35,7 +35,7 @@ const CDP_PORT = 9332;
     "/probe-book.mobi": { file: path.join(tmp, "probe-book.mobi"), type: MIME[".mobi"] },
   });
 
-  const { cdp, proc } = await launchBrowser(CDP_PORT, path.join(os.tmpdir(), "f01-int2-profile"));
+  const { cdp, proc } = await launchBrowser(CDP_PORT, path.join(os.tmpdir(), `f01-int2-profile-${process.pid}`));
   try {
     const pageErrors = [];
     cdp.on((m) => {

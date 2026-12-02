@@ -31,7 +31,7 @@ const CDP_PORT = 9328;
     "/app.css": { file: path.join(ROOT, "app/src/styles/pages.css"), type: MIME[".css"] },
   });
 
-  const { cdp, proc } = await launchBrowser(CDP_PORT, path.join(os.tmpdir(), "f01-rd-profile"));
+  const { cdp, proc } = await launchBrowser(CDP_PORT, path.join(os.tmpdir(), `f01-rd-profile-${process.pid}`));
   try {
     const pageErrors = [];
     cdp.on((m) => {

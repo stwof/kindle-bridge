@@ -6,7 +6,7 @@
 
 用法：
     python _test/run-regression.py              # 全跑
-    python _test/run-regression.py --quick      # 跳过可选的联网项（快很多）
+    python _test/run-regression.py --quick      # 跳过真实浏览器端到端（快很多）
     python _test/run-regression.py --only reader tts
 
 注意：公版书库那组要连外网，在带 SSL 中间人代理的环境里会以
@@ -48,14 +48,23 @@ def run(label: str, cmd: list, cwd: str = ROOT, timeout: int = 600):
 
     # 各套测试的收尾格式不统一，能数出总数就数，数不出的按布尔处理，
     # 但**绝不**把数不出来的当成「1 项」混进总数里冒充覆盖率。
+    #
+    # 先找「合计/总计」行：组合型套件（如 search-all.mjs 串了多套）会逐套打印
+    # 各自的计数，re.search 取第一个匹配只会拿到其中一套 —— 汇总行才是真总数。
     passed = failed = None
-    for pat in (r"通过\s*(\d+)\s*项[，,]\s*失败\s*(\d+)\s*项",
-                r"(\d+)\s*通过\s*/\s*(\d+)\s*失败",
-                r"结果：\s*(\d+)\s*通过\s*/\s*(\d+)\s*失败"):
-        m = re.search(pat, out)
-        if m:
-            passed, failed = int(m.group(1)), int(m.group(2))
-            break
+    summary = re.search(r"(?:合计|总计|共)\s*[:：]?\s*通过\s*(\d+)\s*/\s*失败\s*(\d+)", out)
+    if summary:
+        passed, failed = int(summary.group(1)), int(summary.group(2))
+    if passed is None:
+        # 再找最后一个匹配：单套脚本常有多处「通过 N / 失败 M」（含进度行）
+        for pat in (r"通过\s*(\d+)\s*项[，,]\s*失败\s*(\d+)\s*项",
+                    r"(\d+)\s*通过\s*/\s*(\d+)\s*失败",
+                    r"结果：\s*(\d+)\s*通过\s*/\s*(\d+)\s*失败"):
+            hits = list(re.finditer(pat, out))
+            if hits:
+                m = hits[-1]
+                passed, failed = int(m.group(1)), int(m.group(2))
+                break
     counted = passed is not None
     if not counted:
         has_fail = any(k in out for k in ("[FAIL]", "FAIL", "✗"))
@@ -115,6 +124,9 @@ PY_TESTS = [
 ]
 NODE_TESTS = [
     ("微信小程序", ["test-miniprogram.js"]),
+    # 搜索功能（F-01）：前端 foliate 实现的浏览器实测，需要真实 Edge + CDP。
+    # 走统一入口，四套脚本串成一项，省掉重复的浏览器冷启动。
+    ("搜索(浏览器实测)", ["search-all.mjs", "--quick"]),
 ]
 
 
@@ -145,7 +157,11 @@ def main() -> int:
     for label, argv in NODE_TESTS:
         if not want(label):
             continue
-        r = run(label, ["node", os.path.join(HERE, argv[0])])
+        # --quick：跳过需要真实浏览器的端到端（要起 Edge + CDP，冷启动慢）
+        if args.quick and "--quick" in argv:
+            r = run(label, ["node", os.path.join(HERE, argv[0]), "--quick"])
+        else:
+            r = run(label, ["node", os.path.join(HERE, argv[0])])
         results.append(r)
         print("  " + fmt(r))
 

@@ -33,7 +33,7 @@ const CDP_PORT = 9333;
     "/probe-comic.cbz": { file: path.join(tmp, "probe-comic.cbz"), type: MIME[".cbz"] },
   });
 
-  const { cdp, proc } = await launchBrowser(CDP_PORT, path.join(os.tmpdir(), "f01-int-profile"));
+  const { cdp, proc } = await launchBrowser(CDP_PORT, path.join(os.tmpdir(), `f01-int-profile-${process.pid}`));
   try {
     const pageErrors = [];
     cdp.on((m) => {

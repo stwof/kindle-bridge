@@ -10,7 +10,7 @@ import http from "node:http";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, "..");
@@ -41,7 +41,9 @@ export function findBrowser() {
 export function buildHarness(kind) {
   const src = path.join(__dirname, "harness", kind);
   const stage = path.join(APP, `.f01-harness-${kind}`);
-  fs.rmSync(stage, { recursive: true, force: true });
+  // 不递归删 stage：它含 vite 构建产物（几十个文件），递归删除会触发环境的
+  // 批量删除守卫（>50 文件即拦），且「目录已存在」只在重复运行时发生 ——
+  // 表现为单独跑通过、串进回归就失败。改为只覆盖需要的文件。
   fs.mkdirSync(stage, { recursive: true });
   for (const f of fs.readdirSync(src)) {
     fs.copyFileSync(path.join(src, f), path.join(stage, f));
@@ -118,7 +120,10 @@ export class CDP {
 export async function launchBrowser(cdpPort, profileDir) {
   const EDGE = findBrowser();
   if (!EDGE) throw new Error("找不到 Edge/Chrome");
-  fs.rmSync(profileDir, { recursive: true, force: true });
+  // 不删 profile 目录：Edge 的 profile 动辄几百个文件，递归删除既会触发环境的
+  // 批量删除守卫，也会和上一个测试残留的 Edge 进程抢文件（导致下一套起浏览器时
+  // 页面抛异常）。Edge 自己会清理过期缓存，用独立目录即可隔离。
+  fs.mkdirSync(profileDir, { recursive: true });
   const proc = spawn(EDGE, [
     `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${profileDir}`,
     "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",

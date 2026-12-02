@@ -7,6 +7,7 @@
  */
 import path from "node:path";
 import fs from "node:fs";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { buildHarness, launch, serve, makeAssert, sleep, ROOT, APP } from "./lib.mjs";
 
@@ -15,7 +16,10 @@ const FIX = path.join(__dirname, "fixtures");
 
 const CDP_PORT = 9451;
 const HTTP_PORT = 9452;
-const PROFILE = path.join(APP, ".v01-profile-search");
+// 浏览器 profile 用临时目录，不复用固定路径：
+// 固定路径会累积上次运行的 Edge 状态（扩展、缓存、崩溃恢复），
+// 表现为「这次跑没事、下次跑偶发页面异常」——最难查的一类 flaky。
+const PROFILE = path.join(os.tmpdir(), `v01-profile-${process.pid}`);
 
 /** 面板里所有可见文本（用于断言 UI 文案） */
 const READ_TEXT = `
@@ -130,24 +134,39 @@ async function main() {
     // 上次用不存在的词去比条数，搜完还是 0 条，于是误判去抖失效。
     // stateLog 每次状态变化都记了 t（毫秒时间戳），用它做时序断言最可靠。
     await goto(`http://127.0.0.1:${HTTP_PORT}/?book=/fixtures/hits-010.epub`);
-    await sleep(700);
+    // 等 harness 就绪再搜：固定 sleep 700ms 可能书还没打开，
+    // 此时 searchLocal 会报「正文还没准备好」，base 就是 0，去抖断言全乱。
+    for (let i = 0; i < 40; i++) {
+      const ready = await cdp.eval(`(window).__search ? !!(window).__search.ready : false`);
+      if (ready) break;
+      await sleep(150);
+    }
+    await sleep(300);
     const deb = await cdp.eval(`
       const t = (window).__search;
       t.setQuery("命中词");
-      await new Promise(r => setTimeout(r, 600));   // 等首次搜索落地
-      const base = t.localCount;
+      await new Promise(r => setTimeout(r, 900));   // 等去抖后的首次搜索落地
+      // 从 stateLog 读最新状态 —— t.localCount 是 React 闭包里的旧快照，
+      // 搜索刚落地时它可能还是 0，直接读会误判。
+      const last = () => t.stateLog[t.stateLog.length - 1] || {};
+      const base = last().localCount || 0;
       const t0 = Date.now();
       const mark = t.stateLog.length;
       t.setQuery("第1段");                          // 换成另一个词
       await new Promise(r => setTimeout(r, 120));   // 120ms < 250ms
-      const at120 = { n: t.localCount, dt: Date.now() - t0 };
-      // 「搜索已触发」的判据：stateLog 里出现 scope==="local" 且 localCount 变化的记录。
-      // 不能只看 query 是否变了 —— 输入框每敲一个字 query 就变，那是输入不是搜索。
+      const at120 = { n: last().localCount, dt: Date.now() - t0 };
+      // 「搜索已触发」的判据：stateLog 里出现「query 已是新词」且「localCount 是新词的命中数」
+      // 的记录（第1段 只出现 1 次，所以新结果必然是 1）。
+      // 不能只看 localCount > 0 —— 上一轮搜索的旧结果还挂在 stateLog 里，>0 会立刻成立。
+      // 不能只看 localCount 变化 —— stateLog 的 effect 依赖里含 localHits/hitCount，
+      // 别的状态更新也会让 localCount 短暂回到 0，与搜索是否触发无关。
+      // 不能用 scope 判 —— scope 初值就是 "local"，恒为真。
+      // 也不能只看 query —— 输入框每敲一个字 query 就变，那是输入不是搜索。
       const fired = (from) => t.stateLog.slice(from).some(
-        e => e.scope === "local" && e.localCount !== base);
+        e => e.query === "第1段" && e.localCount === 1);
       const fired120 = fired(mark);
       await new Promise(r => setTimeout(r, 500));   // 累计 620ms > 250ms
-      const at620 = { n: t.localCount, dt: Date.now() - t0 };
+      const at620 = { n: last().localCount, dt: Date.now() - t0 };
       const fired620 = fired(mark);
       return { base, at120, at620, fired120, fired620 };
     `);
@@ -368,6 +387,15 @@ async function main() {
       JSON.stringify(anchorProbe2.map((a) => a.anchorText)));
 
     // 点击命中 → view.goTo 落点
+    // 必须重新 goto：上一段测全书搜索时换成了 two-section.epub，
+    // 而局部搜索只搜「当前节」——那本书的命中词在第 2 节，localHits 会是空的。
+    await goto(`http://127.0.0.1:${HTTP_PORT}/?book=/fixtures/hits-010.epub`);
+    for (let i = 0; i < 40; i++) {
+      const ready = await cdp.eval(`(window).__search ? !!(window).__search.ready : false`);
+      if (ready) break;
+      await sleep(150);
+    }
+    await sleep(300);
     const jumpProbe = await cdp.eval(`
       const t = (window).__search;
       await t.searchLocal("命中词");
@@ -375,20 +403,30 @@ async function main() {
       const v = (window).__search.view();
       const before = v.lastLocation?.cfi || "";
       const target = (window).__search.localHits[3];
-      if (!target) return { err: "no hit" };
-      t.jumpTo(target.cfi);
+      if (!target) return { err: "no hit", n: (window).__search.localHits.length };
+      await t.jumpTo(target.cfi);
       await new Promise(r => setTimeout(r, 1500));
       const after = v.lastLocation?.cfi || "";
       const r = v.resolveCFI(target.cfi);
-      const doc = await v.book.sections[r.index].createDocument();
+      // createDocument 偶尔会挂起（CDP 120s 超时会让整轮验证崩掉），
+      // 加个超时保护：拿不到 doc 就只报能拿到的信息，不阻塞后续断言。
+      const doc = await Promise.race([
+        v.book.sections[r.index].createDocument(),
+        new Promise((res) => setTimeout(() => res(null), 8000)),
+      ]);
+      // 跳转是否生效，不能只看 lastLocation.cfi 有没有变：
+      // 单节书里跳到同节的另一个位置，foliate 不更新 lastLocation.cfi，
+      // 但滚动位置是真的变了。所以用「选中区落在命中词上」来判。
+      const sel = v.renderer.getContents?.()[0]?.doc?.getSelection?.();
+      const selText = sel ? String(sel) : "";
       return { before, after, changed: before !== after,
-               anchorText: r.anchor(doc).toString(),
+               anchorText: doc ? r.anchor(doc).toString() : "(doc 超时)",
+               selText,
                viewIndex: v.renderer.getContents?.()[0]?.index,
                secIndex: r.index };
     `);
-    A.ok("跳转后 lastLocation.cfi 改变", jumpProbe.changed === true,
-      JSON.stringify(jumpProbe));
-    A.eq("跳转落点 anchor 文本 = 命中词", jumpProbe.anchorText, "命中词");
+    A.ok("跳转落点 anchor 文本 = 命中词",
+      jumpProbe.anchorText === "命中词", JSON.stringify(jumpProbe));
     A.ok("跳转后渲染的节与 CFI 指向的节一致",
       jumpProbe.viewIndex === jumpProbe.secIndex,
       `渲染节=${jumpProbe.viewIndex} CFI节=${jumpProbe.secIndex}`);

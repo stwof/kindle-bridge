@@ -174,7 +174,9 @@ export function serve(port, rootDir, extra = {}) {
 export async function buildHarness(kind) {
   const src = path.join(__dirname, "harness", kind);
   const stage = path.join(APP, `.v01-${kind}`);
-  fs.rmSync(stage, { recursive: true, force: true });
+  // 不递归删 stage：它含 vite 构建产物（几十个文件），递归删除会触发环境的
+  // 批量删除守卫（>50 文件即拦），而且「目录已存在」恰好只在重复运行时发生
+  // —— 表现为单独跑通过、串在回归里必失败。改为只覆盖需要���文件。
   fs.mkdirSync(stage, { recursive: true });
   for (const f of fs.readdirSync(src)) {
     fs.copyFileSync(path.join(src, f), path.join(stage, f));
