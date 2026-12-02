@@ -122,11 +122,17 @@ PY_TESTS = [
     ("公版书库(联网)", ["test-freebooks.py"]),
     ("公版书库(解析)", ["test-freebooks-extra.py"]),
 ]
+# (标签, [脚本...], 超时秒)
+# 超时是硬约束：浏览器端到端会起真实 Edge + CDP，卡住时必须能自己断掉，
+# 不能把整轮回归拖死。600s 给「四套搜索脚本串跑」（search-all.mjs 内部
+# 每套另有 420s 自保）；高亮那套单跑 300s 足够。
 NODE_TESTS = [
-    ("微信小程序", ["test-miniprogram.js"]),
+    ("微信小程序", ["test-miniprogram.js"], 600),
     # 搜索功能（F-01）：前端 foliate 实现的浏览器实测，需要真实 Edge + CDP。
     # 走统一入口，四套脚本串成一项，省掉重复的浏览器冷启动。
-    ("搜索(浏览器实测)", ["search-all.mjs", "--quick"]),
+    ("搜索(浏览器实测)", ["search-all.mjs", "--quick"], 600),
+    # 视觉高亮（F-02）：同样需要真实 Edge + CDP，跑真实 EPUB 验高亮。
+    ("高亮(浏览器实测)", ["f02-verify.mjs", "--quick"], 300),
 ]
 
 
@@ -154,14 +160,14 @@ def main() -> int:
         print("  " + fmt(r))
 
     print("\n【二】Node 测试")
-    for label, argv in NODE_TESTS:
+    for label, argv, timeout in NODE_TESTS:
         if not want(label):
             continue
         # --quick：跳过需要真实浏览器的端到端（要起 Edge + CDP，冷启动慢）
         if args.quick and "--quick" in argv:
             r = run(label, ["node", os.path.join(HERE, argv[0]), "--quick"])
         else:
-            r = run(label, ["node", os.path.join(HERE, argv[0])])
+            r = run(label, ["node", os.path.join(HERE, argv[0])], timeout=timeout)
         results.append(r)
         print("  " + fmt(r))
 
