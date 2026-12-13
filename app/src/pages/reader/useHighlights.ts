@@ -56,6 +56,13 @@ const REPLAY_WINDOW = 1;
 const SELECTION_SETTLE_MS = 120;
 
 /**
+ * 临时高亮的 overlay key 前缀（F-04 朗读跟随）。
+ * 必须与用户高亮的裸 cfi key、以及 foliate 的 'foliate-search:' 都区分开，
+ * 否则 clearTransient 会误删用户标注 / 搜索高亮。
+ */
+const TRANSIENT_PREFIX = "kb-transient:";
+
+/**
  * 高亮填充的不透明度。
  *
  * 取值与依据全在 readerPrefs.HIGHLIGHT_ALPHA —— 那里是唯一的真相源，
@@ -132,6 +139,8 @@ export function useHighlights(
   const boundDocsRef = useRef<WeakSet<Document>>(new WeakSet());
   /** 最近一次记过的 cfi：同一个选区重复 mouseup 不重复记 */
   const lastCfiRef = useRef("");
+  /** 已画的临时高亮：overlay key → section index。不进 records/pending/drawnRef。 */
+  const transientRef = useRef<Map<string, { index: number }>>(new Map());
   const selTimerRef = useRef(0);
 
   /** 当前主题下该记录该用的颜色 */
@@ -215,6 +224,77 @@ export function useHighlights(
         console.warn("highlight erase failed", e);
       }
       drawnRef.current.delete(cfi);
+    },
+    [viewRef],
+  );
+
+  /**
+   * 临时高亮（F-04 朗读跟随的前置）：画一条不落库的标记，用调用方给的样式/颜色。
+   *
+   * ⚠️ 为什么不直接走 view.addAnnotation({ value: cfi })：
+   * foliate 用 value 同时当 CFI 和 overlay 的 key，且在 emit('draw-annotation')
+   * 之前先 overlayer.remove(value)（view.js:369-380）。若用户在同一段已有高亮，
+   * 这一下就把用户那条擦了；清临时时按 cfi 删也会连用户的一起删。
+   * 所以临时高亮直接用 Overlayer.add/remove，但 key 用独立前缀，
+   * CFI 解析仍走 view.resolveNavigation，绘制器仍是同一套 DRAWERS。
+   * 用户高亮（裸 cfi）与临时高亮（带前缀）因此能共存、互不干扰。
+   */
+  const drawTransient = useCallback(
+    async (cfi: string, style: HighlightStyle, color: string): Promise<void> => {
+      const view = viewRef.current;
+      if (!view || !cfi) return;
+      let nav: any;
+      try {
+        nav = await view.resolveNavigation(cfi);
+      } catch (e) {
+        console.warn("transient highlight resolve failed", e);
+        return;
+      }
+      if (!nav || typeof nav.index !== "number") return;
+      // 只在已渲染的 section 上画 —— 与 foliate 的 #getOverlayer 行为一致
+      const contents = view.renderer?.getContents?.();
+      const obj = contents?.find((c: any) => c.index === nav.index && c.overlayer);
+      if (!obj) return;
+      let range: Range | null = null;
+      try {
+        range = obj.doc ? nav.anchor(obj.doc) : nav.anchor;
+      } catch (e) {
+        console.warn("transient highlight anchor failed", e);
+        return;
+      }
+      const key = TRANSIENT_PREFIX + cfi;
+      try {
+        // 填充透明度仍走 overlay 所在的宿主页 CSS 变量
+        applyOverlayAlpha(view);
+        // Overlayer.add 内部先 remove 同 key —— 同一句重画不会叠加
+        obj.overlayer.add(key, range, DRAWERS[style] ?? DRAWERS.highlight, {
+          color: resolveHighlightColor(color, theme, bgColor),
+        });
+        transientRef.current.set(key, { index: nav.index });
+      } catch (e) {
+        console.warn("transient highlight draw failed", e);
+      }
+    },
+    [viewRef, theme, bgColor, applyOverlayAlpha],
+  );
+
+  /** 只清临时高亮（按独立前缀的 key），不碰用户标注 */
+  const clearTransient = useCallback(
+    async (): Promise<void> => {
+      const view = viewRef.current;
+      const entries = Array.from(transientRef.current.entries());
+      transientRef.current.clear();
+      if (!view) return;
+      for (const [key, { index }] of entries) {
+        try {
+          const obj = view.renderer?.getContents?.()?.find(
+            (c: any) => c.index === index && c.overlayer,
+          );
+          obj?.overlayer?.remove(key);
+        } catch (e) {
+          console.warn("transient highlight clear failed", e);
+        }
+      }
     },
     [viewRef],
   );
@@ -321,6 +401,7 @@ export function useHighlights(
   // 换书：清干净，重新拉
   useEffect(() => {
     drawnRef.current.clear();
+    transientRef.current.clear();
     setRecords([]);
     setPending([]);
     recordsRef.current = [];
@@ -589,6 +670,7 @@ export function useHighlights(
         }
       }
       drawnRef.current.clear();
+      transientRef.current.clear();
       window.clearTimeout(selTimerRef.current);
       // 重放定时器也要清：残留的定时器会对已切走的 view 触发重放
       window.clearTimeout(layoutTimerRef.current);
@@ -612,6 +694,8 @@ export function useHighlights(
     highlight,
     remove,
     setStyle,
+    drawTransient,
+    clearTransient,
     onDocReady,
   };
 }

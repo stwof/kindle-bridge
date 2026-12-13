@@ -416,6 +416,8 @@ function App({ bookUrl }: { bookUrl: string }) {
       highlight: highlights.highlight,
       remove: highlights.remove,
       setStyle: highlights.setStyle,
+      drawTransient: highlights.drawTransient,
+      clearTransient: highlights.clearTransient,
       reload: highlights.reload,
       replay: highlights.replay,
       setTheme: setTheme,

@@ -757,6 +757,98 @@ function toHex(s) {
     t.ok("没划过的 MARK5 上没有高亮",
       !coverOther.ok, JSON.stringify(coverOther));
 
+    // ---------------------------------------------------------------- 临时高亮通道
+    console.log("\n【8】临时高亮通道：不落库、与用户高亮共存、只清临时那批");
+    await cdp.eval("window.__seedAnnots([]); return 1");
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/?book=/fixtures/hl-book.epub` });
+    h = await waitHl((x) => x.ready || x.viewErr, 60000);
+    await sleep(900);
+    const ovCount = async () => (await cdp.eval("return window.__hl.overlayInfo()")).groups.length;
+    const cfiOf = async (marker) => cdp.eval(`
+      const v = window.__hl.view();
+      const c = v.renderer.getContents()[0];
+      const doc = c.doc;
+      const texts = []; const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      let n; while ((n = w.nextNode())) texts.push(n);
+      const marker = ${JSON.stringify(marker)};
+      const node = texts.find(x => x.nodeValue.includes(marker));
+      if (!node) return '';
+      const off = node.nodeValue.indexOf(marker);
+      const range = doc.createRange();
+      range.setStart(node, off); range.setEnd(node, off + marker.length);
+      return v.getCFI(c.index, range);
+    `);
+    const blueFill = toHex((palette.find((c) => c.id === "blue") || palette[2]).light.toLowerCase());
+    const yellowFill = toHex((palette.find((c) => c.id === "yellow") || palette[0]).light.toLowerCase());
+    const pinkFill = toHex((palette.find((c) => c.id === "pink") || palette[3]).light.toLowerCase());
+
+    // 先在 MARK2 上落一条用户黄高亮
+    const cfi2 = await cfiOf("MARK2");
+    t.ok("能取到 MARK2 的 CFI（临时通道用）", !!cfi2 && cfi2.includes("epubcfi("), "cfi=" + cfi2);
+    const userRec = await cdp.eval(`return await window.__hl.highlight(
+      'MARK2', ${JSON.stringify(cfi2)}, '第 1 节', 'yellow', 'highlight')`);
+    t.ok("用户黄高亮已落库", !!userRec && !!userRec.id, JSON.stringify(userRec));
+    const recCount = (await hl()).records.length;
+    const groupsUser = await ovCount();
+    t.ok("用户高亮已在正文画出图元", groupsUser >= 1, "groups=" + groupsUser);
+
+    // 同一段画蓝色临时高亮
+    await cdp.eval(`await window.__hl.drawTransient(
+      ${JSON.stringify(cfi2)}, 'highlight', 'blue'); return 1`);
+    await sleep(300);
+    const groupsBoth = await ovCount();
+    t.ok("临时高亮在正文画出新图元", groupsBoth === groupsUser + 1,
+      `before=${groupsUser} after=${groupsBoth}`);
+    t.ok("画临时高亮不落库（记录数不变）", (await hl()).records.length === recCount,
+      "records=" + (await hl()).records.length);
+    const fillsBoth = (await cdp.eval("return window.__hl.overlayInfo()")).groups
+      .map((g) => toHex(g.fill || ""));
+    t.ok("临时高亮用的是调用方给的蓝色", fillsBoth.includes(blueFill),
+      JSON.stringify(fillsBoth));
+    t.ok("用户黄高亮仍与蓝色临时高亮共存", fillsBoth.includes(yellowFill),
+      JSON.stringify(fillsBoth));
+
+    // 清临时：只删临时那批，用户高亮与落库记录都不动
+    await cdp.eval("await window.__hl.clearTransient(); return 1");
+    await sleep(300);
+    const groupsAfterClear = await ovCount();
+    t.ok("clearTransient 后临时图元消失", groupsAfterClear === groupsUser,
+      `expect=${groupsUser} got=${groupsAfterClear}`);
+    const fillsAfterClear = (await cdp.eval("return window.__hl.overlayInfo()")).groups
+      .map((g) => toHex(g.fill || ""));
+    t.ok("clearTransient 没擦掉用户黄高亮", fillsAfterClear.includes(yellowFill),
+      JSON.stringify(fillsAfterClear));
+    t.ok("clearTransient 没动落库记录数", (await hl()).records.length === recCount,
+      "records=" + (await hl()).records.length);
+
+    // 没有用户高亮的另一段：单独画临时高亮也能画、能清
+    const cfi5 = await cfiOf("MARK5");
+    t.ok("能取到 MARK5 的 CFI（无用户高亮）", !!cfi5 && cfi5.includes("epubcfi("), "cfi=" + cfi5);
+    await cdp.eval(`await window.__hl.drawTransient(
+      ${JSON.stringify(cfi5)}, 'highlight', 'pink'); return 1`);
+    await sleep(300);
+    const groupsTmpOnly = await ovCount();
+    t.ok("无用户高亮处也能单独画临时高亮", groupsTmpOnly === groupsUser + 1,
+      `expect=${groupsUser + 1} got=${groupsTmpOnly}`);
+    t.ok("单独临时高亮也不落库", (await hl()).records.length === recCount,
+      "records=" + (await hl()).records.length);
+    const fillsTmpOnly = (await cdp.eval("return window.__hl.overlayInfo()")).groups
+      .map((g) => toHex(g.fill || ""));
+    t.ok("单独临时高亮用的是粉色", fillsTmpOnly.includes(pinkFill),
+      JSON.stringify(fillsTmpOnly));
+    // 同一句连画两次不应叠加（Overlayer.add 先 remove 同 key）
+    await cdp.eval(`await window.__hl.drawTransient(
+      ${JSON.stringify(cfi5)}, 'highlight', 'pink'); return 1`);
+    await sleep(300);
+    t.ok("同一 cfi 重画临时高亮不叠加", (await ovCount()) === groupsTmpOnly,
+      `groups=${await ovCount()}`);
+    await cdp.eval("await window.__hl.clearTransient(); return 1");
+    await sleep(300);
+    t.ok("清掉单独临时高亮后只剩用户高亮", (await ovCount()) === groupsUser,
+      `expect=${groupsUser} got=${await ovCount()}`);
+    t.ok("整轮临时通道后落库记录数始终不变", (await hl()).records.length === recCount,
+      "records=" + (await hl()).records.length);
+
     // ---------------------------------------------------------------- 压测
     console.log("\n【附】100 条标注重放耗时 < 200ms");
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/?book=/fixtures/hl-long.epub` });
