@@ -100,8 +100,19 @@ function toRecord(a: Annotation, broken = false): HighlightRecord {
 }
 
 /**
- * CFI → section index。foliate 的 resolveCFI 对非 EPUB（MOBI/FB2）走
- * CFI.fake.fromIndex 的 fallback；解析失败返回 null。
+ * CFI → section index。
+ *
+ * 非 EPUB（MOBI/FB2）的 section 没有 `.cfi`，foliate 走 fake 路径：
+ * `getCFI` 用 `CFI.fake.fromIndex(index)` 造 base，`resolveCFI` 的 fallback
+ * （view.js:423-431）用 `fake.toIndex` 解回 index + 精确的 `toRange` anchor。
+ * **实测（_test/f02/probe-nonepub.mjs）：合规 CFI 稳定返回数字 index 和
+ * 段内字符级 anchor，不是 section 级近似，也不返回 null** —— 所以 MOBI/FB2
+ * 的高亮不会被误标 broken。只有 CBZ 无文字层，根本不产生选区/CFI。
+ *
+ * 这里返回 null 只代表「CFI 为空 / 解析抛错 / index 非法」这类真失败，
+ * 不是非 EPUB 的常态。已知限制：fake CFI 只含 index 不含 id 断言，
+ * 书重排导致节数变化时仍会返回数字 index，但 overlay 找不到对应节会静默不画
+ * （不崩，但高亮丢失）——这是「静默丢高亮」，不是解析失败。
  */
 function resolveIndex(view: any, cfi: string): number | null {
   if (!view || !cfi) return null;

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>F-02 non-EPUB CFI probe</title></head>
+<body>
+<pre id="log">loading probe…</pre>
+<script type="importmap">
+{ "imports": { "construct-style-sheets-polyfill": "/app/node_modules/construct-style-sheets-polyfill/dist/adoptedStyleSheets.js" } }
+</script>
+<script type="module">
+import * as CFI from '/app/node_modules/foliate-js/epubcfi.js';
+import { makeBook } from '/app/node_modules/foliate-js/view.js';
+import { Overlayer } from '/app/node_modules/foliate-js/overlayer.js';
+
+const Caught = fn => { try { return { ok: true, value: fn() }; } catch (e) { return { ok: false, err: String(e) }; } };
+
+function countTextNodes(doc) {
+  const w = doc.createTreeWalker(doc.body || doc.documentElement, NodeFilter.SHOW_TEXT);
+  let n, count = 0, sample = [];
+  while ((n = w.nextNode())) {
+    if (n.textContent.trim()) { count++; if (sample.length < 3) sample.push(n.textContent.trim().slice(0, 30)); }
+  }
+  return { count, sample };
+}
+
+function firstTextNode(doc) {
+  const w = doc.createTreeWalker(doc.body || doc.documentElement, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) if (n.textContent.trim().length >= 4) return n;
+  return null;
+}
+
+window.__probe = async () => {
+  const out = {};
+  const cases = [
+    ['mobi', '/hl-nonepub.mobi'],
+    ['fb2',  '/hl-nonepub.fb2'],
+    ['cbz',  '/hl-images.cbz'],
+  ];
+  for (const [kind, url] of cases) {
+    const rec = {};
+    const book = await makeBook(url);
+    rec.sections = book.sections.length;
+    rec.hasBookResolveCFI = typeof book.resolveCFI === 'function';
+    rec.sectionCfi = book.sections.slice(0, 3).map(s => s.cfi ?? null);
+    rec.layout = book.rendition?.layout ?? null;
+    rec.docText = [];
+
+    for (const idx of [0, 1].filter(i => i < book.sections.length)) {
+      const s = rec.docText[idx] = {};
+      let doc;
+      if (typeof book.sections[idx].createDocument === 'function') {
+        doc = await book.sections[idx].createDocument();
+      } else {
+        const u = await book.sections[idx].load();
+        const html = await (await fetch(u)).text();
+        doc = new DOMParser().parseFromString(html, 'text/html');
+      }
+      s.textContent = (doc.body?.textContent || '').trim().slice(0, 100);
+      s.textNodes = countTextNodes(doc);
+
+      const node = firstTextNode(doc);
+      if (!node) { s.selectionPossible = false; continue; }
+      s.selectionPossible = true;
+      const range = doc.createRange();
+      range.setStart(node, 0);
+      range.setEnd(node, Math.min(4, node.length));
+      s.selectedText = range.toString();
+
+      // 复刻 view.getCFI(index, range) 的非 EPUB 分支
+      const base = book.sections[idx].cfi ?? CFI.fake.fromIndex(idx);
+      const cfi = CFI.joinIndir(base, CFI.fromRange(range));
+      s.baseCFI = base;
+      s.cfi = cfi;
+
+      // 复刻 view.resolveCFI 的非 EPUB fallback（book.resolveCFI 不存在时）
+      const parsed = CFI.parse(cfi);
+      s.parsedKeys = Object.keys(parsed);
+      s.collapsed = CFI.collapse(parsed);
+      const top = (parsed.parent ?? parsed).shift();
+      s.resolvedIndex = CFI.fake.toIndex(top);
+      const anchor = Caught(() => {
+        const r2 = CFI.toRange(doc, parsed);
+        return {
+          text: r2.toString(), collapsed: r2.collapsed,
+          start: { node: r2.startContainer.nodeName, offset: r2.startOffset, txt: (r2.startContainer.textContent || '').slice(0, 30) },
+          end: { node: r2.endContainer.nodeName, offset: r2.endOffset, txt: (r2.endContainer.textContent || '').slice(0, 30) },
+        };
+      });
+      s.anchor = anchor;
+      s.startPath = CFI.fromRange(range);
+
+      // 再测一次「在原 doc 上重放」：这是高亮重放的真实场景
+      const replay = Caught(() => {
+        const r3 = CFI.toRange(doc, cfi);
+        return { text: r3.toString(), collapsed: r3.collapsed };
+      });
+      s.replayByString = replay;
+    }
+    out[kind] = rec;
+  }
+  return out;
+};
+window.__probeView = async (only) => {
+  const out = {};
+  const all = [
+    ['mobi', '/hl-nonepub.mobi'],
+    ['fb2',  '/hl-nonepub.fb2'],
+    ['cbz',  '/hl-images.cbz'],
+  ];
+  const cases = only ? all.filter(([k]) => only.includes(k)) : all;
+  out.debug = { only: only || null, cases: cases.map(c => c[0]) };
+  for (const [kind, url] of cases) {
+    const rec = {};
+    out[kind] = rec;
+    out.debug.started = kind;
+    let el;
+    try {
+      el = document.createElement('foliate-view');
+      el.style.width = '760px'; el.style.height = '520px';
+      document.body.appendChild(el);
+      out.debug.step = 'before-open';
+      await el.open(url);
+      out.debug.step = 'before-init';
+      await el.init({ showTextStart: true });
+      out.debug.step = 'before-wait';
+      await new Promise(r => setTimeout(r, 400));
+      out.debug.step = 'after-wait';
+      const contents = el.renderer.getContents()[0];
+      rec.index = contents?.index;
+      const doc = contents?.doc;
+      if (!doc) { rec.noDoc = true; continue; }
+      const w = doc.createTreeWalker(doc.body || doc.documentElement, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = w.nextNode())) if (node.textContent.trim().length >= 4) break;
+      if (!node) { rec.noTextNode = true; continue; }
+      const range = doc.createRange();
+      range.setStart(node, 0); range.setEnd(node, Math.min(4, node.length));
+      rec.selectedText = range.toString();
+
+      const cfi = el.getCFI(rec.index, range);
+      rec.cfi = cfi;
+      const resolved = el.resolveCFI(cfi);
+      rec.resolvedIndex = resolved?.index;
+      try { rec.anchorText = resolved.anchor(doc).toString(); }
+      catch (e) { rec.anchorErr = String(e); }
+
+      let drawEvent = null;
+      el.addEventListener('draw-annotation', e => {
+        const draw = e.detail?.draw;
+        drawEvent = { hasDraw: typeof draw === 'function', value: e.detail?.annotation?.value };
+        if (typeof draw === 'function') {
+          try { draw(Overlayer.highlight, { color: '#ff0000' }); }
+          catch (err) { drawEvent.drawErr = String(err); }
+        }
+      });
+      try { rec.addResult = await el.addAnnotation({ value: cfi, color: '#ff0000', style: 'highlight' }); }
+      catch (e) { rec.addErr = String(e); }
+      rec.drawEvent = drawEvent;
+      const ov = contents.overlayer?.element;
+      rec.overlayShapes = ov ? ov.querySelectorAll('g,rect,path,polygon').length : null;
+
+      // 模拟切主题后重放：再次 addAnnotation（同一 cfi，内部先 remove 再画）
+      try { rec.replayResult = await el.addAnnotation({ value: cfi, color: '#00ff00', style: 'highlight' }); }
+      catch (e) { rec.replayErr = String(e); }
+    } catch (e) { rec.fatal = String(e && e.stack || e); }
+    finally { try { el?.remove(); } catch {} }
+    out[kind] = rec;
+  }
+  return out;
+};
+document.getElementById('log').textContent = 'probe ready';
+</script>
+</body>
+</html>
