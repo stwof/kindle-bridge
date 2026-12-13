@@ -788,7 +788,15 @@ function toHex(s) {
     const userRec = await cdp.eval(`return await window.__hl.highlight(
       'MARK2', ${JSON.stringify(cfi2)}, '第 1 节', 'yellow', 'highlight')`);
     t.ok("用户黄高亮已落库", !!userRec && !!userRec.id, JSON.stringify(userRec));
-    const recCount = (await hl()).records.length;
+    // 落库成功 ≠ 前端 records 已回填：highlight() 乐观更新后 reload 是异步的。
+    // 必须等到 records 里确实出现这条，否则下面「记录数不变」的基线会取到 0，
+    // 在机器较慢/时序不同时误报（回归里就踩过：单跑 126/0，串跑 122/4）。
+    let recCount = (await hl()).records.length;
+    for (let i = 0; i < 40 && recCount < 1; i++) {
+      await sleep(100);
+      recCount = (await hl()).records.length;
+    }
+    t.ok("用户黄高亮回填到 records（测量基线就位）", recCount === 1, "records=" + recCount);
     const groupsUser = await ovCount();
     t.ok("用户高亮已在正文画出图元", groupsUser >= 1, "groups=" + groupsUser);
 
