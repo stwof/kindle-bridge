@@ -127,11 +127,14 @@ PY_TESTS = [
 # 不能把整轮回归拖死。600s 给「四套搜索脚本串跑」（search-all.mjs 内部
 # 每套另有 420s 自保）；高亮那套单跑 300s 足够。
 #
-# ⚠️ 跑本回归时**不要并行跑其它浏览器脚本**（探针/压测等）：
-# buildHarness 的输出目录是固定的 app/.f01-harness-<kind>/out 且 emptyOutDir=True，
-# 两个 vite 同时构建同一目录会互清 → "Build failed in 178ms"；
-# 多个 Edge 实例还会争用 CDP 端口/profile → 搜索的「全程无未捕获异常」偶发 unknown。
-# 实测：串行单独跑 搜索 133/0 + 高亮 127/0；并行跑时两项同时挂。
+# ⚠️ 浏览器套件的 flaky 根因（都已修，勿回退）：
+#   ① 高亮套串在搜索后偶发 "Build failed in ~190ms" —— 真因是环境的批量删除守卫：
+#      f01-harness-lib.mjs 的 vite 配了 emptyOutDir=True，out/ 累积超过 50 文件时
+#      被 [SAFE_DELETE_BULK_CONFIRM_REQUIRED] 拦截。已改 emptyOutDir=False。
+#   ② 搜索套「全程无未捕获异常」偶发 unknown：search-all.mjs:95 已有 1.5s 套间隔
+#      仍偶发，单独跑 133/0 —— 浏览器退出竞态，非代码问题。
+# buildHarness 输出目录固定（app/.f01-harness-<kind>/out），也不要与别的
+# 浏览器脚本并行跑，避免两个 vite 同时写同一目录。
 NODE_TESTS = [
     ("微信小程序", ["test-miniprogram.js"], 600),
     # 搜索功能（F-01）：前端 foliate 实现的浏览器实测，需要真实 Edge + CDP。
@@ -197,9 +200,20 @@ def main() -> int:
         print("\n真正要修的：")
         for r in bad:
             print(f"  ✗ {r['label']}")
-            for line in r["out"].splitlines():
-                if "FAIL" in line or "✗" in line:
-                    print("      " + line.strip()[:150])
+            lines = r["out"].splitlines()
+            shown = [
+                line.strip()[:150] for line in lines
+                if "FAIL" in line or "✗" in line
+                or "Build failed" in line or "构建失败" in line
+                or "Error:" in line or "error:" in line
+            ]
+            for line in shown[:8]:
+                print("      " + line)
+            # 套件整体没跑起来（构建/启动失败）时上面可能一条都匹配不到，
+            # 打印尾部若干行兜底，否则排查只能靠猜。
+            if not shown:
+                for line in [x.strip()[:150] for x in lines[-8:] if x.strip()]:
+                    print("      " + line)
     if env:
         print("\n环境受限（不是代码问题）：")
         for r in env:

@@ -53,7 +53,11 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   root: ${JSON.stringify(stage)},
   plugins: [react()],
-  build: { outDir: ${JSON.stringify(path.join(stage, "out"))}, emptyOutDir: true },
+  // 不能开 emptyOutDir：out/ 里累积的旧产物会超过环境的批量删除阈值（50 文件），
+  // vite 清空时被 [safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] 拦截 →
+  // "Build failed in ~190ms"，表现为「单独跑通过、串在搜索后面就挂」。
+  // 关闭后用新 hash 的 assets + 每次重写的 index.html 覆盖即可，旧文件残留无害。
+  build: { outDir: ${JSON.stringify(path.join(stage, "out"))}, emptyOutDir: false },
 });
 `;
   fs.writeFileSync(path.join(stage, "vite.config.mjs"), cfg);
