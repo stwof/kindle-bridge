@@ -193,18 +193,21 @@ export default function ReaderSettings({ prefs, patch, reset }: Props) {
           <div className="settings-row">
             <span className="settings-label">划词颜色</span>
             <div className="hl-swatches">
-              {HIGHLIGHT_PALETTE.map((c) => (
-                <button
-                  key={c.id}
-                  className={prefs.highlightColor === c.id ? "swatch on" : "swatch"}
-                  style={{ background: paletteSwatch(c.id, prefs.theme) }}
-                  onClick={() => patch({ highlightColor: c.id })}
-                  title={c.label}
-                  aria-label={`划词颜色 ${c.label}`}
-                >
-                  {prefs.highlightColor === c.id ? "✓" : ""}
-                </button>
-              ))}
+              {HIGHLIGHT_PALETTE.map((c) => {
+                const sw = paletteSwatch(c.id, prefs.theme, prefs.bgColor);
+                return (
+                  <button
+                    key={c.id}
+                    className={prefs.highlightColor === c.id ? "swatch on" : "swatch"}
+                    style={{ background: sw.hex, opacity: sw.alpha }}
+                    onClick={() => patch({ highlightColor: c.id })}
+                    title={c.label}
+                    aria-label={`划词颜色 ${c.label}`}
+                  >
+                    {prefs.highlightColor === c.id ? "✓" : ""}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

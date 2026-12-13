@@ -36,19 +36,25 @@ export const HIGHLIGHT_STYLES: { id: HighlightStyle; label: string }[] = [
 ];
 
 /**
- * 高亮色板。同一色两档十六进制：
- * - light：浅色主题用。饱和且亮（白底上一条淡黄几乎看不见）。
- * - dark：深色主题用。亮度足够（深底上太暗的颜色糊进背景）。
- * 落库存 light 值；渲染时用 resolveHighlightColor 按主题换算，
- * 这样老标注在切到夜间主题时也不会变成一坨看不清的颜色。
+ * 高亮色板。每个颜色两档：
+ * - light：**浅色底上用**的色值（深色调）。白纸上一条淡黄几乎看不见 ——
+ *   亮色在浅底上的可辨识度天花板只有 ~1.22:1，把不透明度加到 0.75 也救不回来
+ *   （固有亮度太近）。所以浅底必须用深色调。
+ * - dark：**深色底上用**的色值（亮色调）。深底上太暗的颜色会糊进背景。
+ *
+ * ⚠️ 字段名指的是「用在什么底色上」，不是这个色本身亮不亮 ——
+ *   light 档反而是深色（#a16207），dark 档是亮色（#fbbf24）。
+ *
+ * 落库存色板 id（"yellow"），渲染时按**当前底色亮度**取档：
+ * 这样切主题时同一条标注自动换档，不用改历史数据。
  */
 export const HIGHLIGHT_PALETTE: HighlightPaletteEntry[] = [
-  { id: "yellow", label: "黄", light: "#fde047", dark: "#a16207" },
-  { id: "green", label: "绿", light: "#86efac", dark: "#15803d" },
-  { id: "blue", label: "蓝", light: "#93c5fd", dark: "#1d4ed8" },
-  { id: "pink", label: "粉", light: "#f9a8d4", dark: "#be185d" },
-  { id: "orange", label: "橙", light: "#fdba74", dark: "#c2410c" },
-  { id: "purple", label: "紫", light: "#c4b5fd", dark: "#6d28d9" },
+  { id: "yellow", label: "黄", light: "#a16207", dark: "#fbbf24" },
+  { id: "green", label: "绿", light: "#15803d", dark: "#4ade80" },
+  { id: "blue", label: "蓝", light: "#1d4ed8", dark: "#60a5fa" },
+  { id: "pink", label: "粉", light: "#be185d", dark: "#f472b6" },
+  { id: "orange", label: "橙", light: "#c2410c", dark: "#fb923c" },
+  { id: "purple", label: "紫", light: "#6d28d9", dark: "#a78bfa" },
 ];
 
 /**
@@ -69,17 +75,28 @@ export function relLuminance(hex: string): number {
 }
 
 /**
- * 当前背景是否偏深。决定高亮取色板的哪一档，以及不透明度。
+ * 当前主题**实际生效**的背景色。
+ *
+ * 高亮取色板哪一档、填多少不透明度，都取决于「高亮压在什么底色上」，
+ * 所以必须拿真实底色，不能拿主题 id 猜 ——
+ * custom 主题的底色是用户自己挑的，可能是深色。
+ */
+export function themeBg(theme: ReaderThemeId, bgColor?: string): string {
+  if (theme === "custom") return bgColor || DEFAULT_PREFS.bgColor;
+  return READER_THEMES[theme]?.bg ?? DEFAULT_PREFS.bgColor;
+}
+
+/**
+ * 当前底色是否偏深。决定高亮取色板的哪一档，以及填充的不透明度。
+ *
  * 判据用「实际生效的背景色亮度」而不是主题 id：
  * 预设主题里只有夜间是深底，但 custom 的底色由用户自选，
- * 按主题 id 判断会在「用户选了深色底」时用错档 —— 深底配亮色块，
- * 正文压在块上几乎看不清（对比度 1.07~1.93）。
+ * 按主题 id 判断会在「用户选了深色底」时用错档。
+ *
+ * 阈值 0.5：sRGB 相对亮度 0.5 大致落在中灰。深于此认为深底。
  */
 export function isDarkTheme(theme: ReaderThemeId, bgColor?: string): boolean {
-  if (theme === "custom") {
-    return relLuminance(bgColor || "") < 0.5;
-  }
-  return theme === "night";
+  return relLuminance(themeBg(theme, bgColor)) < 0.5;
 }
 
 /**
@@ -101,7 +118,12 @@ export function resolveHighlightColor(
   bgColor?: string,
 ): string {
   const s = (stored || "").trim().toLowerCase();
-  if (!s) return "";
+  // 0) 空值（老记录没有 color 字段）→ 用色板默认色（黄），跟着主题换档。
+  //    ⚠️ 不能返回空串：foliate 的 `Overlayer.highlight` 写的是
+  //    `const { color = 'red' } = options` —— 解构默认值只在 `undefined` 时生效，
+  //    空串会原样变成 `fill=""`（非法值）→ SVG 回退成**黑色**，
+  //    旧标注就会变成一条黑块。
+  if (!s) return pickHighlightShade(HIGHLIGHT_PALETTE[0], theme, bgColor);
   // 1) 按色板 id 查（落库的正常形态）
   const byId = HIGHLIGHT_PALETTE.find((p) => p.id.toLowerCase() === s);
   if (byId) return pickHighlightShade(byId, theme, bgColor);
@@ -117,34 +139,62 @@ export function resolveHighlightColor(
 /**
  * 取色板条目的哪一档。
  *
- * 深底（夜间）用 dark 档 —— 深底上浅色块太刺眼且会盖住浅色正文。
- * 浅底也用 dark 档 + 半透明 —— **亮色档在白纸上分不开**：
- * 亮黄 `#fde047` 半透明压在纸白 `#fbfaf7` 上，可辨识度只有 1.11:1，
- * 肉眼几乎看不出高亮在哪（而文字对比度 11.8 是够的 —— 也就是说
- * 「看得清字、看不见高亮」）。改用 dark 档配 0.40 不透明度后，
- * 可辨识度升到 1.73~2.02，文字对比度仍有 7.35~8.60。
- *
- * 参数保留是为了将来若要按主题细分档位时不用改调用方。
+ * 浅底用「深色调」（light 档），深底用「亮色调」（dark 档）。
+ * 实测依据（WCAG，见 f02-verify.mjs 的实测断言）：
+ *   浅底 α=0.42：文字可读 3.72~7.36，色块可辨 1.70~2.02
+ *   深底 α=0.46：文字可读 3.56~4.34，色块可辨 2.37~3.04
+ * 两档都过「文字压色块 ≥3:1」与「色块 vs 底 ≥1.5」两条判据。
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function pickHighlightShade(
   entry: HighlightPaletteEntry,
-  _theme: ReaderThemeId,
-  _bgColor?: string,
+  theme: ReaderThemeId,
+  bgColor?: string,
 ): string {
-  return entry.dark;
+  return isDarkTheme(theme, bgColor) ? entry.dark : entry.light;
 }
 
-/** 取色板条目的显示色（给设置面板的色块用）。 */
+/**
+ * 填充高亮的不透明度（按底色深浅）。
+ *
+ * ⚠️ 这两个值不是随手填的，是按 WCAG 对比度反解出来的，而且**合成模型
+ * 必须是「色块压在文字之上」**：半透明色块会同时染到字和底，
+ * 所以实际看到的是 mix(色块, 文字, α) vs mix(色块, 底色, α)。
+ * 实测（浅底 paper/sepia/green/gray 四套主题 × 6 色取最差）：
+ *   α=0.42 → 文字可读最差 3.72，色块可辨最差 1.70
+ *   α=0.46 → 文字可读最差 3.56，色块可辨最差 2.37
+ * 往上加透明度会让文字被染得太狠（文字对比度掉到 3 以下），
+ * 往下减则色块在浅底上几乎看不见（可辨度掉到 1.5 以下）。
+ *
+ * 线型样式（underline/squiggly/strikethrough/outline）不透明，
+ * 不受这两个值影响 —— 它们的判据是「线 vs 底 ≥3:1」。
+ */
+export const HIGHLIGHT_ALPHA = { light: 0.42, dark: 0.46 } as const;
+
+/** 当前主题下填充高亮该用的不透明度。 */
+export function highlightAlpha(
+  theme: ReaderThemeId,
+  bgColor?: string,
+): number {
+  return isDarkTheme(theme, bgColor) ? HIGHLIGHT_ALPHA.dark : HIGHLIGHT_ALPHA.light;
+}
+
+/**
+ * 设置面板色块用的显示色 + 不透明度。
+ *
+ * 渲染出的高亮是「色块以 α 压在底色上」，所以面板里的色块也要按同样的 α
+ * 叠在当前主题底色上 —— 否则面板上看到的一坨亮黄与正文里的实际观感对不上。
+ */
 export function paletteSwatch(
   id: string,
   theme: ReaderThemeId,
   bgColor?: string,
-): string {
+): { hex: string; alpha: number } {
   const entry = HIGHLIGHT_PALETTE.find((p) => p.id === id);
-  if (!entry) return "";
-  // 与实际渲染取同一档，否则面板上的色块与正文里的高亮不是一个颜色
-  return pickHighlightShade(entry, theme, bgColor);
+  if (!entry) return { hex: "", alpha: 1 };
+  return {
+    hex: pickHighlightShade(entry, theme, bgColor),
+    alpha: highlightAlpha(theme, bgColor),
+  };
 }
 
 export const DEFAULT_PREFS: ReaderPrefs = {

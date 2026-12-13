@@ -11,6 +11,13 @@ export function useMarks(
   viewRef: MutableRefObject<any>,
   setTab: (t: MarksTab) => void,
   onNotice: (msg: string) => void,
+  /**
+   * 落库回调。由 Reader.tsx 注入「高亮层」的 addHighlight ——
+   * 「✎ 笔记」与「划词即高亮」走**同一条链**，
+   * 否则会出现两个入口行为不一致（点笔记正文里什么都没发生，
+   * 而且后端 add_annot 返回「新构造的 item」会让前端显示错色）。
+   */
+  onAnnotate?: (text: string, cfi: string, chapter: string) => Promise<boolean>,
 ) {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [annots, setAnnots] = useState<Annotation[]>([]);
@@ -62,7 +69,7 @@ export function useMarks(
   }, [key, viewRef, onNotice, setTab, refreshMarks]);
 
   /**
-   * 加一条纯文本笔记（不画高亮）。
+   * 加一条笔记。
    * 返回是否成功 —— 调用方需要据此刷新高亮列表：笔记和高亮存在同一份
    * annotations.json 里，列表要显示高亮就不能各拉一份。
    */
@@ -86,21 +93,24 @@ export function useMarks(
     } catch {
       cfi = "";
     }
-    const res = await api.addAnnotation(
-      key,
-      text,
-      cfi,
-      `第 ${(contents.index ?? 0) + 1} 节`,
-    );
-    if (!res.ok) {
-      onNotice(res.error || "添加笔记失败");
-      return false;
+    const chapter = `第 ${(contents.index ?? 0) + 1} 节`;
+    // 走高亮层的同一条链：既存下笔记，也在正文里画出高亮
+    if (onAnnotate) {
+      const ok = await onAnnotate(text, cfi, chapter);
+      if (!ok) return false;
+    } else {
+      // 没有注入回调（独立使用 useMarks 时）才退回直接落库
+      const res = await api.addAnnotation(key, text, cfi, chapter);
+      if (!res.ok) {
+        onNotice(res.error || "添加笔记失败");
+        return false;
+      }
     }
     onNotice("已记笔记");
     setTab("annots");
     await refreshMarks();
     return true;
-  }, [key, viewRef, onNotice, setTab, refreshMarks]);
+  }, [key, viewRef, onNotice, setTab, refreshMarks, onAnnotate]);
 
   const removeBookmark = useCallback(
     async (id: string) => {

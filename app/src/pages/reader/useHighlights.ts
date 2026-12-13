@@ -30,7 +30,7 @@ import { api, type Annotation } from "../../lib/core";
 import {
   HIGHLIGHT_PALETTE,
   HIGHLIGHT_STYLES,
-  isDarkTheme,
+  highlightAlpha,
   resolveHighlightColor,
 } from "./readerPrefs";
 import type { HighlightStyle } from "./types";
@@ -58,14 +58,10 @@ const SELECTION_SETTLE_MS = 120;
 /**
  * 高亮填充的不透明度。
  *
- * 色板两种底色都用 dark 档色（见 readerPrefs 的 pickHighlightShade），
- * 差别在透明度：
- * - 浅底 0.40：实测高亮块与纸白底的可辨识度 1.73~2.02，正文对比度 7.35~8.60。
- * - 深底 0.55：可辨识度 1.53~1.92，正文对比度 6.52~8.18。
- * 两档都远高于「正文压在高亮上 ≥ 3:1」这条硬门槛。
+ * 取值与依据全在 readerPrefs.HIGHLIGHT_ALPHA —— 那里是唯一的真相源，
+ * 按 WCAG 对比度实测反解出来的。此处不再另设常量，
+ * 免得两处数值打架（之前就出现过 0.4/0.45/0.55 三个版本并存）。
  */
-const OPACITY_LIGHT = 0.4;
-const OPACITY_DARK = 0.55;
 
 export type HighlightRecord = {
   id: string;
@@ -138,11 +134,49 @@ export function useHighlights(
   const lastCfiRef = useRef("");
   const selTimerRef = useRef(0);
 
-  const dark = isDarkTheme(theme, bgColor);
-
   /** 当前主题下该记录该用的颜色 */
   const colorOf = useCallback(
     (rec: HighlightRecord) => resolveHighlightColor(rec.color, theme, bgColor),
+    [theme, bgColor],
+  );
+
+  /**
+   * 把填充高亮的不透明度写进 overlay 所在的文档。
+   *
+   * ⚠️ 这是个容易漏的坑：foliate 的 `Overlayer.highlight` 把不透明度写成
+   * `g.style.opacity = 'var(--overlayer-highlight-opacity, .3)'`
+   * （overlayer.js:184）—— **读的是 CSS 变量，不是我们能传的参数**。
+   * 不设这个变量，不管代码里算的是 0.42 还是 0.46，
+   * 实际渲染出来都是 foliate 的默认 .3。
+   *
+   * ⚠️⚠️ 更隐蔽的一层：**变量必须写在宿主页面上，不能写在 iframe 里**。
+   * overlay 的 SVG 由 foliate 挂在 `foliate-paginator` 的 shadow root 下
+   * （paginator.js:405 `this.#element.append(overlayer.element)`），
+   * 而 shadow DOM 里的元素**不会**继承 iframe 文档（section doc）上的变量 ——
+   * 那是完全不同的 document，写了也不生效（实测：写了变量，
+   * getComputedStyle 读到的 overlay 不透明度仍是 .3）。
+   * 变量写在宿主页 `document.documentElement` 上，才能沿着
+   * 宿主页 → shadow root → overlay SVG 这条链继承下去。
+   *
+   * 顺带说明：既然 overlay 不在 iframe 里，
+   * `getComputedStyle(doc.documentElement)` 读到的变量值只能证明
+   * 「我们写了」，不能证明「overlay 用上了」——
+   * 所以验证脚本要直接读 overlay 上 `<g>` 的 computed opacity。
+   */
+  const applyOverlayAlpha = useCallback(
+    (view: any) => {
+      const alpha = highlightAlpha(theme, bgColor);
+      // 宿主页的根元素 —— overlay 的 SVG 就在这棵树上
+      const hostRoot = view?.ownerDocument?.documentElement
+        ?? (typeof document !== "undefined" ? document.documentElement : null);
+      if (!hostRoot) return;
+      hostRoot.style.setProperty("--overlayer-highlight-opacity", String(alpha));
+      // iframe 内也写一份：foliate 未来若把 overlay 挪进 section doc，
+      // 这里能兜住；同时不写也不影响当前实现。
+      const doc = view?.renderer?.getContents?.()[0]?.doc;
+      const root = doc?.documentElement;
+      root?.style.setProperty("--overlayer-highlight-opacity", String(alpha));
+    },
     [theme, bgColor],
   );
 
@@ -220,18 +254,6 @@ export function useHighlights(
   );
 
   /**
-   * 样式（字号/行高/字体/主题）变化后重放当前渲染节的高亮。
-   *
-   * 为什么必须自己做：foliate 的 `setStyles()` 不重绘 overlay ——
-   * 它调的是 section 内部 `view.expand()`，不是 paginator 那个带
-   * `overlayer.redraw()` 的 `#expand()`。所以改字号后 overlay 里的
-   * 矩形还是旧坐标 → 高亮与文字错位（验收第 5 条）。
-   *
-   * 选「重放」而不是「redraw」：redraw 依赖已存的 range 对象，
-   * 字号变化后它可能已经失准；重放会重新 resolveNavigation 拿到新 anchor。
-   * 代价是异步，所以要防抖 —— 拖字号滑块会连续触发。
-   */
-  /**
    * 重放当前渲染节的高亮。
    *
    * 为什么必须自己做：foliate 的 `setStyles()` 不重绘 overlay ——
@@ -260,6 +282,26 @@ export function useHighlights(
       void replayCurrent();
     }, 180);
   }, [replayCurrent]);
+
+  /**
+   * 主题/底色变了 → 重新设置 overlay 的不透明度并重放当前节。
+   *
+   * 两件事都要做，缺一不可：
+   * 1) 不透明度走 CSS 变量 `--overlayer-highlight-opacity`，
+   *    而变量只在**画新标注**时才会被写进去 —— 切主题不触发画新标注，
+   *    变量还是旧值（实测切到夜间仍是浅底的 0.42）。
+   * 2) 颜色也要换档：浅底用深色调、深底用亮色调（见 readerPrefs 的色板），
+   *    已画好的图元得重画一遍颜色才对。
+   *
+   * 这里用 replayCurrent（内部取当前 section index）而不是自己存 index ——
+   * 自己存的话，换节后存的是旧 index，重放就会放错节。
+   */
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    applyOverlayAlpha(view);
+    void replayCurrent();
+  }, [theme, bgColor, viewRef, applyOverlayAlpha, replayCurrent]);
 
   /** 拉全书标注 */
   const reload = useCallback(async () => {
@@ -512,6 +554,10 @@ export function useHighlights(
       const color = rec
         ? colorOf(rec)
         : resolveHighlightColor(annotation?.color, theme, bgColor);
+      // Overlayer.highlight 的不透明度走 CSS 变量 `--overlayer-highlight-opacity`
+      // （overlayer.js:184），不是我们能直接传的参数 —— 不设就用 foliate 的默认 .3。
+      // 所以要先把变量写到 overlay 所在的文档上，否则浅底/深底的对比度全是默认值。
+      applyOverlayAlpha(view);
       draw(DRAWERS[style] ?? DRAWERS.highlight, { color });
     };
 
@@ -558,7 +604,7 @@ export function useHighlights(
     broken,
     palette: HIGHLIGHT_PALETTE,
     styles: HIGHLIGHT_STYLES,
-    opacity: dark ? OPACITY_DARK : OPACITY_LIGHT,
+    opacity: highlightAlpha(theme, bgColor),
     reload,
     replay: replaySection,
     replayCurrent,

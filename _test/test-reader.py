@@ -7,10 +7,13 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import shutil
 import sys
 import tempfile
+import threading
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -227,6 +230,85 @@ chk(R.remove_annot(CK, "不存在") is False, "删不存在的标注返回 False
 # 空文本 / 空 key 的标注
 chk(not R.add_annot(CK, "   ").get("ok"), "空白标注拒绝")
 chk(not R.add_annot("bad", "有字").get("ok"), "非法 key 的标注拒绝")
+
+# ---------------------------------------------------------------------------
+# 高亮样式（F-02）：color/style 字段、id 不变、只改样式不重写旧文件
+# ---------------------------------------------------------------------------
+section("高亮样式：颜色/样式、id 稳定、旧文件不被改写")
+
+# 1) 落库带 color / style，且 id 计算逻辑不变（仍是 sha1(key|cfi|text)）
+a3 = R.add_annot(CK, "带样式", "epubcfi(/2/4/8)", "", "第二章",
+                 color="#1d4ed8", style="underline")
+chk(a3.get("ok"), "带样式的标注能存")
+chk(a3["item"].get("color") == "#1d4ed8" and a3["item"].get("style") == "underline",
+    "color/style 落库")
+expect_id = hashlib.sha1(f"{CK}|epubcfi(/2/4/8)|带样式".encode("utf-8")).hexdigest()[:12]
+chk(a3["item"]["id"] == expect_id, "id 仍由 key|cfi|text 决定（不因样式变化）")
+
+# 2) 重复添加同一条：后端返回**文件里实际那条**（含原 color/style），
+#    而不是新构造的 item —— 否则前端会把「黄色高亮」显示成默认色。
+a3b = R.add_annot(CK, "带样式", "epubcfi(/2/4/8)", "", "第二章",
+                  color="#be185d", style="squiggly")
+chk(a3b.get("ok"), "重复添加同一条也返回 ok")
+chk(a3b["item"].get("color") == "#1d4ed8" and a3b["item"].get("style") == "underline",
+    "重复添加返回文件里实际那条（保留原 color/style），不是新构造的")
+saved = R.annots_of(CK)
+hit = next((x for x in saved if x["text"] == "带样式"), None)
+chk(hit is not None and hit.get("color") == "#1d4ed8",
+    "重复添加不会覆盖已有记录的样式")
+
+# 3) 只改样式：id 与文本不变
+upd = R.update_annot_style(CK, a3["item"]["id"], color="#6d28d9", style="squiggly")
+chk(upd.get("ok"), "改样式成功")
+after = R.annots_of(CK)
+hit2 = next((x for x in after if x["id"] == a3["item"]["id"]), None)
+chk(hit2 is not None and hit2["text"] == "带样式", "改样式不动文本")
+chk(hit2 is not None and hit2["cfi"] == "epubcfi(/2/4/8)", "改样式不动 CFI")
+chk(hit2 is not None and hit2.get("color") == "#6d28d9"
+    and hit2.get("style") == "squiggly", "样式已更新")
+chk(R.update_annot_style(CK, "不存在的id", color="#fff").get("ok") is False,
+    "改不存在的标注返回失败而不是崩")
+chk(R.update_annot_style("bad key", a3["item"]["id"]).get("ok") is False,
+    "非法 key 拒绝改样式")
+
+# 4) 未知样式/非法色值兜底
+a4 = R.add_annot(CK, "脏样式", "epubcfi(/2/4/9)", "", "第二章",
+                 color="不是颜色", style="不存在的样式")
+chk(a4["item"].get("style") == "highlight", "未知样式退回默认 highlight")
+chk(a4["item"].get("color") == "", "非法色值退回默认色（空串=跟随主题）")
+
+# 5) **旧文件不被改写**（F-02 明确「不迁移、不重写历史文件」）：
+#    读旧记录（无 color/style）后，文件必须逐字节不变。
+old_rec = {"id": "old000000001", "text": "旧格式标注",
+           "cfi": "epubcfi(/2/4/2)", "note": "", "chapter": "第一章",
+           "at": 1700000000}
+with open(R.ANNOT_PATH, "w", encoding="utf-8") as f:
+    json.dump({CK: [old_rec]}, f, ensure_ascii=False, indent=2)
+before_bytes = open(R.ANNOT_PATH, "rb").read()
+listed = R.annots_of(CK)
+chk(len(listed) == 1 and listed[0]["text"] == "旧格式标注", "旧记录能读出来")
+chk(listed[0].get("style") == "highlight", "旧记录缺 style 时按默认兜底")
+chk(listed[0].get("color") == "", "旧记录缺 color 时按默认兜底（空串）")
+after_bytes = open(R.ANNOT_PATH, "rb").read()
+chk(before_bytes == after_bytes, "读取旧记录不会改写历史文件（逐字节相同）")
+
+# 6) 读-改-写整段在同一个锁里：并发下不能丢标注。
+#    用真实线程压：一边反复改样式，一边反复加标注，最后加的必须都在。
+_added = []
+def _hammer_add():
+    for i in range(30):
+        r = R.add_annot(CK, f"并发标注{i}", f"epubcfi(/2/4/{100+i})", "", "并发")
+        if r.get("ok"):
+            _added.append(f"并发标注{i}")
+def _hammer_style():
+    for _ in range(30):
+        R.update_annot_style(CK, a3["item"]["id"], color="#1d4ed8", style="highlight")
+t1 = threading.Thread(target=_hammer_add)
+t2 = threading.Thread(target=_hammer_style)
+t1.start(); t2.start(); t1.join(); t2.join()
+final = R.annots_of(CK)
+missing = [x for x in _added if not any(y["text"] == x for y in final)]
+chk(not missing, f"并发加标注与改样式不互相丢数据（缺 {len(missing)} 条）")
 
 # ---------------------------------------------------------------------------
 section("给前端的关键约定：book_url 必须以 .epub 结尾")

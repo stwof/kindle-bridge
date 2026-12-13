@@ -88,7 +88,6 @@ export default function Reader({ book }: { book: BookRef }) {
   const [marksMsg, setMarksMsg] = useState("");
 
   const dict = useDict(viewRef, setMarksMsg);
-  const marks = useMarks(book.key, viewRef, setTab, setMarksMsg);
   const search = useSearch(viewRef, setMarksMsg);
   const pager = usePageTurn(viewRef);
   const toc = useToc(viewRef);
@@ -117,6 +116,26 @@ export default function Reader({ book }: { book: BookRef }) {
     // 防抖版：拖字号滑块会连续触发 setStyles
     highlights.scheduleReplay();
   };
+  // 「✎ 笔记」复用高亮层：两个入口走同一条链，正文里都会出现高亮。
+  // （原来笔记只落库不画，划词却会画 —— 用户会以为笔记功能坏了；
+  //  且后端 add_annot 对已存在的 id 返回「新构造的 item」，
+  //  前端拿它更新本地记录会把黄色高亮显示成默认色。）
+  const marks = useMarks(
+    book.key,
+    viewRef,
+    setTab,
+    setMarksMsg,
+    async (text, cfi, chapter) => {
+      const rec = await highlights.highlight(
+        text,
+        cfi,
+        chapter,
+        prefs.prefs.highlightColor,
+        prefs.prefs.highlightStyle,
+      );
+      return !!rec;
+    },
+  );
 
   // F11 切换全屏（浏览器/系统级 fullscreen，应用内按钮等价）
   useEffect(() => {

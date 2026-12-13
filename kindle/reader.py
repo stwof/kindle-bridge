@@ -714,8 +714,12 @@ def load_annots() -> dict:
 
 
 # 高亮样式与色板（前端 useHighlights / readerPrefs 共用同一套取值）。
-# style 是 foliate Overlayer 的绘制器名；color 是十六进制色值，空串=用默认色。
+# style 是 foliate Overlayer 的绘制器名。
+# color 存**色板 id**（yellow/green/...），不是十六进制 ——
+#   存 id 才能让切主题时自动换档（浅底用深色调、深底用亮色调），
+#   不用回头改历史数据里的色值。
 _HL_STYLES = ("highlight", "underline", "squiggly", "strikethrough", "outline")
+_HL_COLORS = ("yellow", "green", "blue", "pink", "orange", "purple")
 
 
 def _norm_style(style: str) -> str:
@@ -725,8 +729,15 @@ def _norm_style(style: str) -> str:
 
 
 def _norm_color(color: str) -> str:
-    """色值只接受 #rgb / #rrggbb，其余一律当默认色（空串）。"""
+    """色值归一化：接受色板 id 与 #rgb / #rrggbb，其余一律当默认色（空串）。
+
+    ⚠️ 必须认色板 id：前端落库存的是 id（"yellow"），不是十六进制。
+    早先这里只收 #hex，把 "yellow" 一律归成空串 —— 结果不管用户选什么颜色，
+    存进去的都是空串，渲染时全变成默认黄，色板形同虚设。
+    """
     c = (color or "").strip().lower()
+    if c in _HL_COLORS:
+        return c
     if c and all(ch in "0123456789abcdef" for ch in c[1:]) and c[0] == "#" \
             and len(c) in (4, 7):
         return c

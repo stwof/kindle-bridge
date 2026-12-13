@@ -15,6 +15,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "foliate-js/view.js";
 import { useHighlights } from "../src/pages/reader/useHighlights";
+// 用真实的 readerPrefs —— harness 必须和线上走同一套配色与样式生成逻辑，
+// 否则测出来的对比度是假的（比如切了夜间主题但 iframe 底色还是白的）。
+import {
+  DEFAULT_PREFS,
+  buildStyle,
+  resolvedColors,
+  type ReaderPrefs,
+  type ReaderThemeId,
+} from "../src/pages/reader/readerPrefs";
 
 // --- 内存标注 store（顶掉 Tauri IPC）---
 // 存在 sessionStorage 里：Page.navigate 会重载页面，模块级变量会被清空，
@@ -101,14 +110,34 @@ function App({ bookUrl }: { bookUrl: string }) {
   const viewRef = useRef<any>(null);
   const [ready, setReady] = useState(false);
   const [viewErr, setViewErr] = useState("");
-  const [theme, setTheme] = useState<any>("paper");
+  const [theme, setTheme] = useState<ReaderThemeId>("paper");
   const [color, setColor] = useState("yellow");
   const [style, setStyle] = useState<any>("highlight");
+  /** custom 主题的自定义底色（测试「用户自选深色底」这条路径） */
+  const [customBg, setCustomBg] = useState("#fbfaf7");
   const notices = useRef<string[]>([]);
   // mouseup 触发计数：诊断「划词监听到底绑没绑上」
   const captureCountRef = useRef(0);
+
+  // 当前生效的阅读配置（harness 简化版：只保留高亮需要的字段）
+  const prefs: ReaderPrefs = {
+    ...DEFAULT_PREFS,
+    theme,
+    bgColor: customBg,
+    highlightColor: color,
+    highlightStyle: style,
+  };
   // 当前生效的背景色（决定高亮取色板的哪一档）
-  const prefsBg = "#fbfaf7";
+  const prefsBg = resolvedColors(prefs).bg;
+
+  // onNotice 必须稳定：用内联箭头的话每次渲染都是新函数 ->
+  // useHighlights 里的 highlight/captureSelection/onDocReady 跟着变 ->
+  // view 创建的 effect 依赖 onDocReady -> view 被反复重建，
+  // 正文 iframe 一换，划词绑定的 doc 就对不上（表现为切主题后正文读不到）。
+  const onNotice = useCallback((m: string) => {
+    notices.current.push(m);
+    (window as any).__notices = notices.current;
+  }, []);
 
   const highlights = useHighlights(
     "f02-key",
@@ -116,7 +145,7 @@ function App({ bookUrl }: { bookUrl: string }) {
     theme,
     color,
     style,
-    (m) => { notices.current.push(m); (window as any).__notices = notices.current; },
+    onNotice,
     prefsBg,
   );
 
@@ -152,7 +181,73 @@ function App({ bookUrl }: { bookUrl: string }) {
     return () => { cancelled = true; };
   }, [bookUrl]);
 
-  /** 覆盖层现状：图元数、每个图元的样式与颜色 */
+  /**
+   * 把当前主题的样式真正套到正文 iframe 上。
+   *
+   * ⚠️ 这一步不是装饰，是**测对比度的前提**：
+   * 如果不套，iframe 底色一直是默认白，而高亮层却按「夜间主题」取色，
+   * 测出来的对比度就是拿白底配夜间色 —— 数字好看但毫无意义。
+   * 走真实的 buildStyle()，和线上 Reader.tsx 用的是同一份逻辑。
+   */
+  useEffect(() => {
+    const v = viewRef.current;
+    if (!v?.renderer) return;
+    const doc = v.renderer.getContents?.()?.[0]?.doc;
+    if (!doc?.body) return;
+    try {
+      v.renderer.setStyles(["", buildStyle(prefs)]);
+    } catch (e) {
+      console.warn("apply theme styles failed", e);
+    }
+  }, [theme, customBg, color, style]);
+
+  /**
+   * 高亮是否**盖在正确的文字上**。
+   *
+   * 只数图元个数是不够的 —— 图元可能在，但位置/范围不对（盖到别的字上）。
+   * 做法：拿目标文字节点的实际 client rect，与 overlay 里对应图元的
+   * rect 比对；命中才算「高亮落在了这段文字上」。
+   */
+  const checkCover = useCallback((needle: string) => {
+    const v = viewRef.current;
+    const contents = v?.renderer?.getContents?.()[0];
+    const doc = contents?.doc;
+    const overlayer = contents?.overlayer;
+    if (!doc || !overlayer) return { ok: false, reason: "no-doc" };
+    // 找到目标文字节点
+    const texts: any[] = [];
+    const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    let n: any;
+    while ((n = w.nextNode())) texts.push(n);
+    const node = texts.find((x) => x.nodeValue.includes(needle));
+    if (!node) return { ok: false, reason: "no-node" };
+    const idx = node.nodeValue.indexOf(needle);
+    const range = doc.createRange();
+    range.setStart(node, idx);
+    range.setEnd(node, idx + needle.length);
+    const rect = range.getBoundingClientRect();
+    const point = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    // foliate 的 Overlayer 直接用 iframe 内 range.getClientRects() 的坐标画 SVG rect，
+    // hitTest 也用同一坐标系。所以这里必须用 iframe 内的 client 坐标，
+    // 不能用宿主页面 SVG 的 boundingRect 去减（两套坐标系相减必然 no-hit）。
+    const hit = overlayer.hitTest?.(point);
+    const ok = Array.isArray(hit) && hit.length > 0;
+    return {
+      ok,
+      reason: ok ? "" : "no-hit",
+      point: { x: Math.round(point.x), y: Math.round(point.y) },
+      hitKey: ok ? String(hit[0]) : "",
+    };
+  }, []);
+
+  /**
+   * 覆盖层现状：图元数、每个图元的样式与颜色
+   *
+   * ⚠️ 颜色必须读 **computed style**，不能读 getAttribute("fill")：
+   * fill 属性上写的是我们传的色值，而真正显示出来的颜色还要乘上
+   * overlay 的不透明度（foliate 写死读 CSS 变量 --overlayer-highlight-opacity，
+   * 变量没设对就会回退到默认 .3 —— 那样测出来的对比度全是假的）。
+   */
   const overlayInfo = useCallback(() => {
     const v = viewRef.current;
     const contents = v?.renderer?.getContents?.()[0];
@@ -160,11 +255,12 @@ function App({ bookUrl }: { bookUrl: string }) {
     const groups: any[] = [];
     for (const g of Array.from(svg?.childNodes || []) as any[]) {
       if (g.tagName !== "g") continue;
+      const cs = getComputedStyle(g);
       groups.push({
-        fill: g.getAttribute("fill"),
-        stroke: g.getAttribute("stroke"),
-        opacity: g.style?.opacity,
-        blend: g.style?.mixBlendMode,
+        fill: cs.fill || g.getAttribute("fill"),
+        stroke: cs.stroke || g.getAttribute("stroke"),
+        opacity: cs.opacity,
+        fillAttr: g.getAttribute("fill"),
         shapes: Array.from(g.childNodes || []).map((s: any) => ({
           tag: s.tagName,
           x: Number(s.getAttribute("x") || s.getAttribute("x1") || 0),
@@ -175,6 +271,45 @@ function App({ bookUrl }: { bookUrl: string }) {
       });
     }
     return { count: groups.length, groups };
+  }, []);
+
+  /**
+   * 页面里真实生效的高亮不透明度与底色。
+   *
+   * 关键：**从 overlay 的 `<g>` 上读 computed opacity**（真正渲染出来的值），
+   * 而不是从 iframe 的 documentElement 读 CSS 变量 ——
+   * overlay 的 SVG 挂在宿主页面的 shadow DOM 里，
+   * 变量写在 iframe 上对它没有任何影响（实测读到的仍是 foliate 默认的 .3）。
+   */
+  const renderedStyle = useCallback(() => {
+    const v = viewRef.current;
+    const contents = v?.renderer?.getContents?.()[0];
+    const svg = contents?.overlayer?.element;
+    const groups = Array.from(svg?.childNodes || []) as any[];
+    // 只有 highlight 绘制器会设置 --overlayer-highlight-opacity（见 foliate
+    // overlayer.js:184）；underline/strikethrough/squiggly/outline 都是不透明的
+    // （opacity 恒为 1）。若取第一个 <g> 恰好是线型，就会读到 1，把对比度全算错。
+    const opacities = groups
+      .filter((g) => g.tagName === "g")
+      .filter((g) => String(g.style?.opacity || "").includes("overlayer-highlight-opacity"))
+      .map((g) => Number(getComputedStyle(g).opacity));
+    const doc = contents?.doc;
+    const cs = doc ? getComputedStyle(doc.body) : null;
+    return {
+      // overlay 上真正生效的不透明度（= CSS 变量解析后的值）
+      opacity: opacities.length ? opacities[0] : null,
+      opacities,
+      // 宿主页上 CSS 变量的原始值（证明我们写了）
+      hostVar:
+        typeof document !== "undefined"
+          ? getComputedStyle(document.documentElement)
+              .getPropertyValue("--overlayer-highlight-opacity")
+              .trim()
+          : "",
+      // iframe 内的底色与文字色（正文真正的配色）
+      bg: cs?.backgroundColor || "",
+      color: cs?.color || "",
+    };
   }, []);
 
   /** 在正文里划词：选中第 n 个文本节点的第 off 个字符起、len 个字符 */
@@ -271,6 +406,8 @@ function App({ bookUrl }: { bookUrl: string }) {
       // 划词计数：用于诊断「mouseup 有没有触发到」
       captureCount: captureCountRef.current,
       overlayInfo,
+      renderedStyle,
+      checkCover,
       selectText,
       clearSelection,
       goSection,
@@ -282,6 +419,10 @@ function App({ bookUrl }: { bookUrl: string }) {
       reload: highlights.reload,
       replay: highlights.replay,
       setTheme: setTheme,
+      setCustomBg: (bg: string) => {
+        setCustomBg(bg);
+        setTheme("custom");
+      },
       setColor: setColor,
       setStylePref: setStyle,
       view: () => viewRef.current,
