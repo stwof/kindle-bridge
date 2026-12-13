@@ -395,7 +395,10 @@ for (const { range, excerpt } of matcher(doc, query)) {
 - **⚠️ overlay 的 SVG 在宿主页的 shadow DOM 里，不在 section 的 iframe 里**：不透明度走 CSS 变量 `--overlayer-highlight-opacity`，变量必须写在**宿主页 `document.documentElement`** 上才能沿「宿主页 → shadow root → overlay SVG」继承下去。写在 iframe 的 `doc.documentElement` 上实测无效（overlay 的 computed opacity 仍是 foliate 默认的 `.3`）。切主题时还要**主动重设变量并重放当前节**——变量只在画新标注时写入，不重放就会沿用旧主题的 α。**验证脚本必须直接读 overlay `<g>` 的 computed opacity**，读 iframe 上的变量值只能证明「我们写了」，证明不了「overlay 用上了」——变量没生效时算出来的对比度全是假的。
 - **`add_annot` 的返回值应是「事实」而非「意图」**：同 id 已存在时不写入，但**必须返回文件里实际那条**（否则前端会把「已有黄色高亮」当成「新建的默认色条目」而显示错色）。
 - **⚠️ 落库存的是色板 id（`"yellow"`），不是十六进制**：如果 `resolveHighlightColor` 只按 hex 查色板，`"yellow"` 会**原样丢给 Overlayer** → 被当成 CSS 关键字色（纯黄 `#ffff00`），与精心挑的柔和色完全不同，**夜间主题完全没生效**。必须**按 id 优先查、再兼容 hex**。
-- **⚠️ F-04「朗读中」高亮需要一条「临时高亮」通道（F-02 落地后新增的前置）**：F-02 的 `drawOne`/`eraseOne` 都是私有函数，且样式取自 `recordsRef`（用户标注的样式）。而朗读跟随要画的是**当前句**——它会随朗读进度**不断变化**、**不属于任何用户标注**、**不能落库**。所以 F-04 开工时必须先在 `useHighlights` 里补一条公共的临时通道（形如 `drawTransient(cfi, style, color)` / `clearTransient()`，独立于 records 与持久化，走 `view.addAnnotation` + 独立前缀避免与用户高亮混淆）。**不要为了 F-04 去改 `highlight()` 的落库语义** —— 那是用户标注的路径。
+- **⚠️ F-04 朗读跟随的「临时高亮」通道（F-02 收尾时已落地，F-04 直接复用）**：`useHighlights.ts` 导出 `drawTransient(cfi, style, color)` / `clearTransient()`，画的是**当前句**——随朗读进度变化、不属于任何用户标注、**不落库**。断言组【8】覆盖「同段用户黄高亮 + 临时蓝高亮共存、清临时不误删用户高亮、不落库、同 cfi 重画不叠加」。
+  - **实现契约：绝不能走 `view.addAnnotation()` 画临时高亮**。foliate `view.js:376` 在 emit `draw-annotation` 前先 `overlayer.remove(value)`，而 `value`(=cfi) 同时是 overlay 的 key 与用户高亮的裸 cfi key —— 同一段画临时会**先把用户的黄高亮擦掉**，按 cfi 清临时也会连用户的一起删。正确做法：`view.resolveNavigation(cfi)` 解析 → 在已渲染 section 上直接 `overlayer.add/remove`，key 用独立前缀 `kb-transient:`（与用户裸 cfi、foliate 的 `foliate-search:` 都区分开），绘制器仍复用 `DRAWERS`、颜色仍走调色板/主题。
+  - **两条已知限制（F-04 需遵守）**：① 临时高亮**不随字号重排自动重放**——create-overlay/换节后旧临时图元留在旧 overlay，clear 时找不到即跳过；F-04 朗读推进时按句重新 `drawTransient` 即可覆盖，但如果做「暂停时保持当前句高亮」且期间用户改字号，需要 F-04 自己处理。② 点临时高亮区会命中带前缀的 key，`show-annotation` 弹不出标注详情（朗读跟随场景无碍）。
+  - **不要为了 F-04 去改 `highlight()` 的落库语义** —— 那是用户标注的路径。
 - **划词去重的状态不能比高亮活得更久**：用「上次划的是不是同一个 cfi」去重，会导致「划 → 删 → 再划同一段」被静默拦掉（用户看到划了没反应）。判据应是「当前是否真的已有这条高亮」。
 - **不承诺跨节划词**：DOM 选区天然不跨 iframe，跨节高亮需要引入 EPUB 侧的跨文档选区模型，超出本期。明确写进负向清单。
 - **不做高亮写回原文件**（PDF/EPUB 内嵌标注）：KOReader 有，我们不做——回写会破坏用户原书，且需要处理格式写回，收益不匹配成本。
