@@ -126,6 +126,12 @@ PY_TESTS = [
 # 超时是硬约束：浏览器端到端会起真实 Edge + CDP，卡住时必须能自己断掉，
 # 不能把整轮回归拖死。600s 给「四套搜索脚本串跑」（search-all.mjs 内部
 # 每套另有 420s 自保）；高亮那套单跑 300s 足够。
+#
+# ⚠️ 跑本回归时**不要并行跑其它浏览器脚本**（探针/压测等）：
+# buildHarness 的输出目录是固定的 app/.f01-harness-<kind>/out 且 emptyOutDir=True，
+# 两个 vite 同时构建同一目录会互清 → "Build failed in 178ms"；
+# 多个 Edge 实例还会争用 CDP 端口/profile → 搜索的「全程无未捕获异常」偶发 unknown。
+# 实测：串行单独跑 搜索 133/0 + 高亮 127/0；并行跑时两项同时挂。
 NODE_TESTS = [
     ("微信小程序", ["test-miniprogram.js"], 600),
     # 搜索功能（F-01）：前端 foliate 实现的浏览器实测，需要真实 Edge + CDP。
