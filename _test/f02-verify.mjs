@@ -857,6 +857,146 @@ function toHex(s) {
     t.ok("整轮临时通道后落库记录数始终不变", (await hl()).records.length === recCount,
       "records=" + (await hl()).records.length);
 
+    // ---------------------------------------------------- F-03 划词前后文
+    // 这条链路以前从没被端到端验证过：
+    //   浏览器划词 → selectionContext() 取上下文 → addAnnotation → 落库
+    // Python 侧测的是 add_annot 直调（绕过前端取上下文的逻辑），
+    // 浏览器侧又因为 harness 的 mock 吞字段而测不到。
+    // mock 修好（e33a220）之后，这条链才有条件被真正守住。
+    console.log("\n【9】F-03 前后文：长段落划词 → 上下文逐字落库");
+    await cdp.eval("window.__seedAnnots([]); return 1");
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/?book=/fixtures/hl-book.epub` });
+    h = await waitHl((x) => x.ready || x.viewErr, 60000);
+    await sleep(900);
+    // 找正文里最长的文本节点（样章末尾那段 ~800 字的长文），在中部选 6 个字，
+    // 这样前后各有 30 字可用（短段落测不出东西）。
+    const longSel = await cdp.eval(`
+      const v = window.__hl.view();
+      const doc = v.renderer.getContents()[0].doc;
+      const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      let n, best = null, bestLen = 0;
+      while ((n = w.nextNode())) {
+        const len = n.nodeValue.length;
+        if (len > bestLen) { bestLen = len; best = n; }
+      }
+      if (!best) return { err: 'no-text-node' };
+      const node = best;
+      const mid = Math.floor(node.nodeValue.length / 2);
+      const range = doc.createRange();
+      range.setStart(node, mid);
+      range.setEnd(node, mid + 6);
+      const s = doc.getSelection();
+      s.removeAllRanges(); s.addRange(range);
+      node.parentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      return { text: node.nodeValue, mid, len: bestLen, selected: s.toString() };
+    `);
+    t.ok("能取到正文里最长的文本节点（>300 字）",
+      !!longSel.text && longSel.len > 300, JSON.stringify({ len: longSel.len }));
+    const expPre = longSel.text.slice(Math.max(0, longSel.mid - 30), longSel.mid).trim();
+    const expPost = longSel.text.slice(longSel.mid + 6, longSel.mid + 36).trim();
+    await sleep(900);
+    h = await hl();
+    t.ok("长段落划词后落了一条记录", h.records.length === 1, "n=" + h.records.length);
+    const rec = h.records[0] || {};
+    t.ok("记录里 pre 非空", !!rec.pre, JSON.stringify(rec.pre));
+    t.ok("记录里 post 非空", !!rec.post, JSON.stringify(rec.post));
+    t.ok("pre 与选区上下文逐字相等", rec.pre === expPre,
+      `got=${JSON.stringify(rec.pre)} want=${JSON.stringify(expPre)}`);
+    t.ok("post 与选区上下文逐字相等", rec.post === expPost,
+      `got=${JSON.stringify(rec.post)} want=${JSON.stringify(expPost)}`);
+    t.ok("pre 长度 ≤ 30", (rec.pre || "").length <= 30, "len=" + (rec.pre || "").length);
+    t.ok("post 长度 ≤ 30", (rec.post || "").length <= 30, "len=" + (rec.post || "").length);
+    // 落库断言按 text 匹配，不靠 [0] 索引 —— store 里若还有别的记录，
+    // 取下标会拿到不相干的一条，断言就变成假失败。
+    const storedCtx = await cdp.eval(`return (window.__getAnnots() || [])
+      .find(r => r.text === ${JSON.stringify(longSel.selected)}) || null`);
+    t.ok("落库记录里也带着 pre（mock 没吞字段）", !!storedCtx && storedCtx.pre === expPre,
+      JSON.stringify(storedCtx));
+    t.ok("落库记录里也带着 post（mock 没吞字段）", !!storedCtx && storedCtx.post === expPost,
+      JSON.stringify(storedCtx));
+
+    console.log("\n【9b】短段落降级：pre/post 是空串，不是 undefined，记录照常落库");
+    await cdp.eval("window.__seedAnnots([]); return 1");
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/?book=/fixtures/hl-book.epub` });
+    h = await waitHl((x) => x.ready || x.viewErr, 60000);
+    await sleep(900);
+    // 整段划完（段落只有 9 个字：前后都没有可用上下文）
+    const shortSel = await cdp.eval(`
+      const v = window.__hl.view();
+      const doc = v.renderer.getContents()[0].doc;
+      const texts = []; const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      let n; while ((n = w.nextNode())) texts.push(n);
+      const node = texts.find(x => x.nodeValue.includes('色标 MARK1'));
+      if (!node) return { err: 'no-node' };
+      const range = doc.createRange();
+      range.setStart(node, 0);
+      range.setEnd(node, node.nodeValue.length);
+      const s = doc.getSelection(); s.removeAllRanges(); s.addRange(range);
+      node.parentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      return { text: node.nodeValue, selected: s.toString() };
+    `);
+    await sleep(900);
+    h = await hl();
+    const shortRec = h.records[0] || {};
+    t.ok("短段落划词也落了记录", h.records.length === 1, "n=" + h.records.length);
+    t.ok("短段落 pre 是空串（不是 undefined）", shortRec.pre === "",
+      JSON.stringify(shortRec.pre));
+    t.ok("短段落 post 是空串（不是 undefined）", shortRec.post === "",
+      JSON.stringify(shortRec.post));
+    t.ok("短段落记录内容没丢", shortRec.text === shortSel.selected,
+      JSON.stringify({ got: shortRec.text, want: shortSel.selected }));
+
+    console.log("\n【9c】跨节点选区：走 commonAncestorContainer 兜底分支");
+    await cdp.eval("window.__seedAnnots([]); return 1");
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/?book=/fixtures/hl-book.epub` });
+    h = await waitHl((x) => x.ready || x.viewErr, 60000);
+    await sleep(900);
+    // 选区跨两个 <p>：MARK2 的尾部 → MARK3 的开头（start/end 是不同文本节点）
+    const crossSel = await cdp.eval(`
+      const v = window.__hl.view();
+      const doc = v.renderer.getContents()[0].doc;
+      const texts = []; const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      let n; while ((n = w.nextNode())) texts.push(n);
+      const a = texts.find(x => x.nodeValue.includes('色标 MARK2'));
+      const b = texts.find(x => x.nodeValue.includes('色标 MARK3'));
+      if (!a || !b) return { err: 'nodes-not-found' };
+      const offA = a.nodeValue.length - 2;
+      const offB = 2;
+      const range = doc.createRange();
+      range.setStart(a, offA);
+      range.setEnd(b, offB);
+      const s = doc.getSelection(); s.removeAllRanges(); s.addRange(range);
+      a.parentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      return { aText: a.nodeValue, bText: b.nodeValue, offA, offB, selected: s.toString() };
+    `);
+    await sleep(900);
+    h = await hl();
+    const crossRec = h.records[0] || {};
+    if (h.records.length !== 1) {
+      // 跨节点选区没落成记录（如 getCFI 失败）——如实说明，不假装覆盖
+      t.ok("跨节点选区能落成记录（当前未覆盖到该分支）", false,
+        `n=${h.records.length} selected=${JSON.stringify(crossSel.selected)}`);
+    } else {
+      t.ok("跨节点选区落成了一条记录", true, JSON.stringify(crossSel.selected));
+      // 同一节点分支只会取到节点内的文字；commonAncestor 分支会跨到相邻段落。
+      // 断言「pre 结尾是节点内选区前的文字，且比它更长」→ 证明走的是兜底分支。
+      const preTail = crossSel.aText.slice(0, crossSel.offA).trim();
+      const postHead = crossSel.bText.slice(crossSel.offB).trim();
+      t.ok("跨节点 pre 以节点内选区前的文字结尾", !!preTail && crossRec.pre.endsWith(preTail),
+        `pre=${JSON.stringify(crossRec.pre)} tail=${JSON.stringify(preTail)}`);
+      t.ok("跨节点 pre 比节点内文字更长（取到了相邻段落 → 走了兜底分支）",
+        (crossRec.pre || "").length > preTail.length,
+        `pre=${JSON.stringify(crossRec.pre)} tail=${JSON.stringify(preTail)}`);
+      t.ok("跨节点 post 以节点内选区后的文字开头", !!postHead && crossRec.post.startsWith(postHead),
+        `post=${JSON.stringify(crossRec.post)} head=${JSON.stringify(postHead)}`);
+      t.ok("跨节点 post 比节点内文字更长（取到了相邻段落 → 走了兜底分支）",
+        (crossRec.post || "").length > postHead.length,
+        `post=${JSON.stringify(crossRec.post)} head=${JSON.stringify(postHead)}`);
+      t.ok("跨节点 pre/post 长度仍 ≤ 30",
+        (crossRec.pre || "").length <= 30 && (crossRec.post || "").length <= 30,
+        `pre=${(crossRec.pre || "").length} post=${(crossRec.post || "").length}`);
+    }
+
     // ---------------------------------------------------------------- 压测
     console.log("\n【附】100 条标注重放耗时 < 200ms");
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/?book=/fixtures/hl-long.epub` });
