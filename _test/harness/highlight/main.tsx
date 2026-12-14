@@ -33,6 +33,8 @@ import {
 type Row = {
   id: string; text: string; cfi: string; note: string;
   chapter: string; at: number; color?: string; style?: string;
+  /** F-03：划词前后文。mock 必须原样带回，否则前后文链路永远测不到。 */
+  pre?: string; post?: string;
 };
 const STORE_KEY = "f02-annot-store";
 const loadStore = (): Row[] => {
@@ -78,6 +80,11 @@ const realFetch = window.fetch.bind(window);
           at: Date.now(),
           color: String(p.color || ""),
           style: String(p.style || "highlight"),
+          // F-03：前后文必须原样带回。漏掉这两行的话，
+          // 「划词 → 落库 → 读回」链路上的 pre/post 会被静默吞掉，
+          // 前后文功能看着"实现了"却永远取不到值（浏览器实测踩过）。
+          pre: String(p.pre || ""),
+          post: String(p.post || ""),
         };
         saveStore([row, ...loadStore()]);
         return { ok: true, item: row };
