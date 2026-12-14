@@ -62,18 +62,29 @@ def _local_item(it: dict) -> dict:
 
 
 def local_annotations_md(groups: list[dict]) -> str:
-    """阅读器自产标注 → 单个 Markdown 文件（不是按书拆分）。"""
+    """阅读器自产标注 → 单个 Markdown 文件（不是按书拆分）。
+
+    层级说明：这是**单文件多书**，所以标题必须比多文件的 highlights_markdown
+    低一级 —— 文件标题占 H1，书名占 H2，章节占 H3。否则一篇文档里出现两个 H1，
+    Markdown 结构错乱。
+
+    同一本书的同一章节只出现一次标题（连续同章节的标注合并在一节下），
+    否则每条标注各起一个同名标题 → 锚点重复、渲染成重复分节。
+    """
     total = sum(len(g.get("items") or []) for g in groups)
     lines = ["# 我的标注", "", f"- 导出时间：{_now()}",
              f"- 书籍数：{len(groups)}　标注数：{total}", ""]
     for g in groups:
         title = str(g.get("title") or "")
         author = str(g.get("author") or "") or "未知作者"
-        lines.extend([f"# {title}", "", f"> {author}", ""])
+        lines.extend([f"## {title}", "", f"> {author}", ""])
+        last_chapter = None
         for raw in (g.get("items") or []):
             it = _local_item(raw)
-            if it["chapter"]:
-                lines.extend([f"## {it['chapter']}", ""])
+            chapter = it["chapter"]
+            if chapter and chapter != last_chapter:
+                lines.extend([f"### {chapter}", ""])
+            last_chapter = chapter
             lines.append(f"> {it['text'] or '（无内容）'}")
             if it["pre"]:
                 lines.append(f"> 前：{it['pre']}")

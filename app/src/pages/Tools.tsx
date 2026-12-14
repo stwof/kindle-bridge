@@ -302,6 +302,8 @@ export function Export() {
   // F-03：自产标注导出的独立状态，别和「导出选中书籍」共用一个 result
   const [annotBusy, setAnnotBusy] = useState("");
   const [annotMsg, setAnnotMsg] = useState("");
+  // 成败用独立布尔标记，不靠文案前缀判断（改文案不会把成功显示成红色失败）
+  const [annotOk, setAnnotOk] = useState(false);
 
   useEffect(() => {
     api.shelf().then(setBooks).catch((e) => setError(String(e)));
@@ -330,6 +332,7 @@ export function Export() {
   const runAnnot = async (fmt: "md" | "csv" | "json") => {
     setAnnotBusy(fmt);
     setAnnotMsg("");
+    setAnnotOk(false);
     try {
       const res = await api.exportAnnotations(fmt);
       if (!res.ok || !res.filename || !res.content_b64) {
@@ -337,6 +340,7 @@ export function Export() {
         return;
       }
       const path = await api.saveTextFile(res.filename, res.content_b64);
+      setAnnotOk(true);
       setAnnotMsg(`已导出 → ${path}`);
     } catch (e) {
       const msg = String(e);
@@ -355,7 +359,7 @@ export function Export() {
         <h3>导出我的标注（阅读器划词）</h3>
         <p className="panel-note">
           仅导出你在阅读器里自己划的词（annotations.json），<strong>不含 Kindle 设备上的标注</strong>。
-          设备标注请用上方的「导出选中」或标注页（导出 Kindle 标注）。
+          设备上的标注请在桌面版（Tk）的导出页导出。
         </p>
         <div className="export-bar">
           {(["md", "csv", "json"] as const).map((fmt) => (
@@ -370,9 +374,7 @@ export function Export() {
           ))}
         </div>
         {annotMsg && (
-          <p className={annotMsg.startsWith("已导出") ? "result-line" : "result-line bad"}>
-            {annotMsg}
-          </p>
+          <p className={annotOk ? "result-line" : "result-line bad"}>{annotMsg}</p>
         )}
       </div>
       <div className="export-bar">

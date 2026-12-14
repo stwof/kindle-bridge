@@ -116,7 +116,7 @@ class PureFunctions(unittest.TestCase):
 
     def test_md_fields_and_legacy_fallback(self):
         md = E.local_annotations_md(GROUPS)
-        for frag in ("# 基线测试书A", "# 书B", "> 张三", "## 第一章 起",
+        for frag in ("## 基线测试书A", "## 书B", "> 张三", "### 第一章 起",
                      "> 这是原文甲。", "> 前：前文甲", "> 后：后文甲",
                      "> 原文B，含,逗号与", "样式：underline", ISO1):
             self.assertIn(frag, md, frag)
@@ -124,6 +124,10 @@ class PureFunctions(unittest.TestCase):
         self.assertIn("颜色：默认 · 样式：highlight", md)
         self.assertEqual(md.count("> 前："), 1)
         self.assertEqual(md.count("> 后："), 2)
+        # 单文件多书：H1 只能有一个（文件标题），书名占 H2、章节占 H3
+        self.assertEqual(sum(1 for ln in md.splitlines() if ln.startswith("# ")), 1)
+        # 同一章节的连续标注只出现一次标题（否则锚点重复、渲染成重复分节）
+        self.assertEqual(md.count("### 第一章 起"), 1)
 
     def test_csv_bom_and_header(self):
         name, data, mime = E.build_export("local-annotations-csv", GROUPS, [], {})
@@ -242,6 +246,84 @@ class ReaderStore(unittest.TestCase):
         _, data, _ = E.build_export("local-annotations-json",
                                     [{"title": "T", "author": "", "items": items}], [], {})
         self.assertIn("旧划线", data.decode("utf-8"))
+
+
+class TkSide(unittest.TestCase):
+    """验收 6：Tk 版入口与 Tauri 版同源同字节；空导出不落盘。"""
+
+    def test_tk_kinds_contain_local_annotations(self):
+        from desktop.ui.pages.export import ExportSection
+        kinds = [k for k, _n, _d in ExportSection.KINDS]
+        for want in ("local-annotations-md", "local-annotations-csv",
+                     "local-annotations-json"):
+            self.assertIn(want, kinds)
+        # 两类数据源要能一眼分清：自产三项在设备三项之前
+        self.assertLess(kinds.index("local-annotations-md"),
+                        kinds.index("highlights-md"))
+        names = dict((k, (n, d)) for k, n, d in ExportSection.KINDS)
+        self.assertEqual(names["local-annotations-md"][0], "我的标注 Markdown")
+        self.assertIn("不含设备标注", names["local-annotations-md"][1])
+        self.assertEqual(names["local-annotations-csv"][0], "我的标注 CSV")
+        self.assertIn("Excel", names["local-annotations-csv"][1])
+        self.assertEqual(names["local-annotations-json"][0], "我的标注 JSON")
+        self.assertIn("完整结构", names["local-annotations-json"][1])
+
+    def test_tk_export_data_bytes_identical_to_pure_function(self):
+        raw = {KEY: [{"id": "x", "text": "两端一致", "chapter": "第一章",
+                      "pre": "前文", "post": "后文", "color": "yellow",
+                      "style": "highlight", "at": AT1}]}
+        with mock.patch.object(svc.reader_mod, "load_annots", lambda: raw), \
+             mock.patch.object(svc.reader_mod, "resolve_path", lambda k: None), \
+             mock.patch.object(svc, "collect", side_effect=AssertionError("混入设备数据")):
+            groups = [{"title": KEY, "author": "", "items": svc.reader_mod.annots_of(KEY)}]
+            tk_name, tk_data, tk_mime = svc.export_data("local-annotations-md")
+            direct = svc.export_local_annotations("md")
+            expect = E.build_export("local-annotations-md", groups, [], {})
+        self.assertEqual(tk_data, direct[1])       # Tk 入口与直调逐字节相等
+        self.assertEqual(tk_data, expect[1])      # 与纯函数输出逐字节相等
+        self.assertEqual((tk_name, tk_mime), (expect[0], expect[2]))
+
+    def test_tk_empty_export_blocks_file_write(self):
+        from desktop.ui.pages.export import ExportSection
+        sec = ExportSection.__new__(ExportSection)   # 不实例化 Tk，只验逻辑
+        sec.app = _FakeApp()
+        sec.kinds = _FakeTree()
+        with mock.patch.object(svc, "export_data", return_value=("", b"", "")), \
+             mock.patch("desktop.ui.pages.export.filedialog") as fd:
+            ExportSection.do_export(sec)
+        fd.asksaveasfilename.assert_not_called()      # 空数据不弹保存框
+        self.assertTrue(sec.app.messages)
+        self.assertIn("还没有自产标注", sec.app.messages[0][0])
+
+    def test_tk_empty_export_returns_empty_name_and_bytes(self):
+        with mock.patch.object(svc.reader_mod, "load_annots", lambda: {}):
+            name, data, mime = svc.export_local_annotations("md")
+        self.assertEqual(name, "")
+        self.assertEqual(data, b"")
+        self.assertEqual(mime, "")
+
+
+class _FakeApp:
+    """只记录 notify 的假 app（Tk 界面不真起）。"""
+
+    def __init__(self):
+        self.messages: list = []
+
+    def notify(self, msg: str, bad: bool = False) -> None:
+        self.messages.append((msg, bad))
+
+
+class _FakeTree:
+    """只回一个选中项的假树（ttk.Treeview 不必真建）。"""
+
+    def __init__(self):
+        self._sel = ["local-annotations-md"]
+
+    def selection(self):
+        return list(self._sel)
+
+    def index(self, _item):
+        return 0
 
 
 class SidecarExport(unittest.TestCase):
