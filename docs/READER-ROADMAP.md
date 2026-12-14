@@ -470,7 +470,9 @@ for (const { range, excerpt } of matcher(doc, query)) {
 - 旧标注无 `color`/`style` → 导出时空值降级为 `highlight` + 空色，CSV 落 `highlight` / 空字符串，不报 KeyError。
 - base64 使协议体积翻倍（大书几千条标注约几百 KB）→ JSON Lines 协议可承受。**2026-12-14 定案：不做分片、不临时文件中转**，`export.annotations` 在 >5MB 时返回中文错误「标注过多，请分书导出」，让用户分批处理（最小改动，符合验收 8）。
 - Rust 侧 `base64` crate：`Cargo.lock` 已锁定 `base64 0.21.7`（传递依赖，本地 cargo 缓存也有），`Cargo.toml` 显式加 `base64 = "0.21"` 即可零联网构建。**禁用 0.22/0.23**（会触发 lock 更新需要联网，本机代理 SSL 拦截）。
-- **验收 7 的基线陷阱**：`make_zip()` 用 `zipfile.writestr()` 写当前时间戳 → zip 容器 sha256 每次都不同，不能逐字节比。基线 `_test/f03-export-baseline.json` 采用「zip 比内部条目内容哈希、非 zip 比整段字节」的稳定指纹，连续两次复现一致。
+- **验收 7 的基线陷阱**：`make_zip()` 用 `zipfile.writestr()` 写当前时间戳 → zip 容器 sha256 每次都不同，不能逐字节比；`_now()` 也会把当前时间写进正文，所以**静态哈希文件同样不可复现**（2026-12-14 实测：一次性写死的基线 JSON 里 8 项有 5 项不可复现）。
+  **正确口径**：用**动态基线** —— 测试里从 git 实时加载改动前的 `exporter.py`（固定 ref `a7409e1`）、把两边的 `_now` 都 patch 成同一固定串，zip 比内部条目内容字节、非 zip 比整段 bytes。
+  ⚠️ **基线 ref 取不到时必须 skip，不许回退到 HEAD** —— HEAD 是改后的代码，回退过去会让「既有导出不变」这条验收**永远绿**，变成假绿守卫（比没测试更危险）。`_test/f03-verify.py` 已按此实现。
 - 不做：导出为 EPUB 内嵌标注、导出为 Kindle clippings 格式（那是设备侧的事，混在一起会让用户困惑）。**导出为 Markdown/CSV/JSON 三种即可**。
 
 ---
