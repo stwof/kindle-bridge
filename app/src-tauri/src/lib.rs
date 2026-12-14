@@ -48,6 +48,7 @@ const METHODS: &[(&str, u64)] = &[
     ("classics.build", 240),
     ("deliver.run", 240),
     ("export.books", 240),
+    ("export.annotations", 60),
     ("tts.synth", 240),
     ("migrate.run", 240),
     ("free.state", 20),
@@ -272,6 +273,43 @@ async fn import_books(app: tauri::AppHandle) -> Result<Value, String> {
     Ok(res)
 }
 
+/// F-03：保存自产标注。sidecar 只回 base64（JSON Lines 不能塞裸字节），
+/// 绝对路径只在 Rust 内出现，前端拿到的是对话框确认后的最终路径。
+#[tauri::command]
+async fn save_text_file(
+    app: tauri::AppHandle,
+    name: String,
+    content_b64: String,
+) -> Result<String, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    use tauri_plugin_dialog::FilePath;
+
+    let bytes = STANDARD
+        .decode(content_b64.as_bytes())
+        .map_err(|e| format!("标注内容解码失败：{}", e))?;
+    let ext = name.rsplit('.').next().unwrap_or("txt");
+
+    let (tx, rx) = tokio::sync::oneshot::channel::<Option<FilePath>>();
+    app.dialog()
+        .file()
+        .add_filter("标注", &[ext])
+        .set_title("保存标注")
+        .set_file_name(&name)
+        .save_file(move |p| {
+            let _ = tx.send(p);
+        });
+    let picked = rx
+        .await
+        .map_err(|_| "保存对话框已关闭".to_string())?
+        .ok_or_else(|| "已取消保存".to_string())?;
+
+    let path = picked
+        .into_path()
+        .map_err(|_| "保存路径无效".to_string())?;
+    std::fs::write(&path, bytes).map_err(|e| format!("写文件失败：{}", e))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -286,7 +324,8 @@ pub fn run() {
             core_call,
             refresh_shelf_paths,
             ensure_book,
-            import_books
+            import_books,
+            save_text_file
         ])
         .setup(|app| {
             let handle = app.handle().clone();

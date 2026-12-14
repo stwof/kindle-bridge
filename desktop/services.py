@@ -609,7 +609,32 @@ def books_export(files: list[str], mode: str = "copy", target: str = "azw3") -> 
     return {"out_dir": out_dir, "results": [r.to_dict() for r in results]}
 
 
+def export_local_annotations(fmt: str) -> tuple[str, bytes, str]:
+    """导出 Tauri 阅读器自产标注（annotations.json），与设备 clippings 完全隔离。
+
+    Tk 版和 sidecar 的 export.annotations 都走这里 → 两端字节一致。
+    """
+    groups: list[dict] = []
+    for key in reader_mod.load_annots():
+        items = reader_mod.annots_of(key)
+        path = reader_mod.resolve_path(key)
+        info = reader_mod.meta(path) if path else {}
+        groups.append({
+            "title": info.get("title") or key,
+            "author": info.get("author") or "",
+            "items": items,
+        })
+    # 一条都没有时返回空 bytes：sidecar 靠它给出「先去划词」提示，而不是
+    # 导出一个只有标题的空文件（验收 5）。
+    if not any(g.get("items") for g in groups):
+        return ("", b"", "")
+    return exp_mod.build_export(f"local-annotations-{fmt}", groups, [], {})
+
+
 def export_data(kind: str, data: dict | None = None) -> tuple[str, bytes, str]:
+    # F-03：自产标注来自 annotations.json，不经过 collect()（后者只有设备 clippings）
+    if kind.startswith("local-annotations-"):
+        return export_local_annotations(kind.rsplit("-", 1)[-1])
     data = data or collect()
     return exp_mod.build_export(
         kind, data["highlights"]["groups"], data["vocab"]["words"], data["device"])

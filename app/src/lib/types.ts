@@ -50,6 +50,9 @@ export type Annotation = {
   color?: string;
   /** 高亮绘制器：highlight/underline/squiggly/strikethrough/outline。 */
   style?: string;
+  /** 划词时所在段落的前后文（F-03 导出用；旧记录没有这两个字段）。 */
+  pre?: string;
+  post?: string;
 };
 
 export type DictResult = {

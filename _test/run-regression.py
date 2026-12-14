@@ -92,6 +92,8 @@ PY_TESTS = [
     ("简繁内核", ["test-hanzi.py"]),
     ("简繁转换接口", ["test-zhconv.py"]),
     ("阅读器后端", ["test-reader.py"]),
+    # F-03 自产标注导出：三格式 / BOM / 两端一致 / 不改旧导出分支
+    ("自产标注导出", ["f03-verify.py"]),
     ("阅读器增强(搜索/书签)", ["test-search-bookmarks.py"]),
     ("桌面版(内核/界面)", ["test-desktop.py"]),
     ("UI组件库", ["test-components.py"]),

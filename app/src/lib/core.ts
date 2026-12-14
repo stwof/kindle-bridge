@@ -103,6 +103,18 @@ export const api = {
     coreCall<{ ok: boolean; version: string; installer_ready: boolean }>("calibre.state"),
   exportBooks: (keys: string[], mode = "copy", target = "azw3") =>
     coreCall<ExportResult>("export.books", { keys, mode, target }),
+  /** F-03：sidecar 读 annotations.json → base64 返回；前端不碰绝对路径。 */
+  exportAnnotations: (format: string) =>
+    coreCall<{
+      ok: boolean;
+      filename?: string;
+      content_b64?: string;
+      mime?: string;
+      error?: string;
+    }>("export.annotations", { format }),
+  /** F-03：Rust 命令弹保存对话框并写盘（不是 sidecar 方法，走 invoke）。 */
+  saveTextFile: (name: string, content_b64: string) =>
+    rustCall<string>("save_text_file", { name, content_b64 }),
   migrateStatus: () => coreCall<MigrateStatus>("migrate.status"),
   migrateRun: (source: string) =>
     coreCall<MigrateResult>("migrate.run", { source }),
@@ -148,7 +160,7 @@ export const api = {
     }>("classics.build", { id, target }),
   annotations: (key: string) => coreCall<Annotation[]>("annotation.list", { key }),
   addAnnotation: (key: string, text: string, cfi: string, chapter: string,
-                   color?: string, style?: string) =>
+                   color?: string, style?: string, pre?: string, post?: string) =>
     coreCall<{ ok: boolean; item?: Annotation; error?: string }>("annotation.add", {
       key,
       text,
@@ -156,6 +168,8 @@ export const api = {
       chapter,
       color: color ?? "",
       style: style ?? "highlight",
+      pre: pre ?? "",
+      post: post ?? "",
     }),
   setAnnotationStyle: (key: string, id: string, color: string, style: string) =>
     coreCall<{ ok: boolean; item?: Annotation; error?: string }>(

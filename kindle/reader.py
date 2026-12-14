@@ -757,7 +757,8 @@ def annots_of(key: str) -> list[dict]:
 
 
 def add_annot(key: str, text: str, cfi: str = "", note: str = "",
-              chapter: str = "", color: str = "", style: str = "highlight") -> dict:
+              chapter: str = "", color: str = "", style: str = "highlight",
+              pre: str = "", post: str = "") -> dict:
     if not _KEY_RE.match(key or ""):
         return {"ok": False, "error": "无效的书目标识"}
     text = (text or "").strip()
@@ -773,6 +774,10 @@ def add_annot(key: str, text: str, cfi: str = "", note: str = "",
         "chapter": chapter,
         "color": _norm_color(color),
         "style": _norm_style(style),
+        # F-03 前后文：划词时所在段落 pre/post 各取 30 字，落库截断到 120 字。
+        # ⚠️ id 仍只由 key|cfi|text 决定，前后文不参与去重。
+        "pre": (pre or "")[:120],
+        "post": (post or "")[:120],
         "at": int(time.time()),
     }
     with _lock:

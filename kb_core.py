@@ -14,6 +14,7 @@ D2 只暴露书架 / 元数据 / 进度 / 词典；转换、TTS 等留到后续�
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -334,6 +335,8 @@ def m_annotation_add(params: dict) -> dict:
         chapter=str(params.get("chapter") or ""),
         color=str(params.get("color") or ""),
         style=str(params.get("style") or "highlight"),
+        pre=str(params.get("pre") or ""),
+        post=str(params.get("post") or ""),
     )
 
 
@@ -483,6 +486,32 @@ def m_export_books(params: dict) -> dict:
         "ok": True,
         "count": len(res.get("results") or []),
         "out_dir": res.get("out_dir") or "",
+    }
+
+
+@method("export.annotations")
+def m_export_annotations(params: dict) -> dict:
+    """导出阅读器自产标注（annotations.json），base64 走 JSON Lines 协议。
+
+    决策：超过 5MB 直接报错让用户分书导出，**不分片**——分片需要在前端
+    拼字节，复杂度和出错面都远大于收益（单本几千条标注通常几百 KB）。
+    """
+    fmt = str(params.get("format") or "")
+    if fmt not in ("md", "csv", "json"):
+        return {"ok": False, "error": "不支持的导出格式"}
+    try:
+        name, data, mime = svc.export_local_annotations(fmt)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"导出标注失败：{exc}"}
+    if not data:
+        return {"ok": False, "error": "还没有自产标注，请先在阅读器中划词"}
+    if len(data) > 5 * 1024 * 1024:
+        return {"ok": False, "error": "标注过多，请分书导出"}
+    return {
+        "ok": True,
+        "filename": name,
+        "content_b64": base64.b64encode(data).decode("ascii"),
+        "mime": mime,
     }
 
 

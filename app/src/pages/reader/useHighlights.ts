@@ -79,9 +79,48 @@ export type HighlightRecord = {
   at: number;
   color: string;
   style: HighlightStyle;
+  /** 划词所在段落的前后文（F-03 导出用；旧记录为空串） */
+  pre: string;
+  post: string;
   /** CFI 解析不出来（书重排过、文件损坏）时标记为失效，列表里要提示 */
   broken: boolean;
 };
+
+/**
+ * 划词前后文（F-03）：取选区所在文本节点 pre/post 各 30 字。
+ * 跨节点选区用 commonAncestor 的纯文本兜底；任何 DOM 异常都退化成空串，
+ * 绝不能因为取上下文失败而让「划词高亮」本身失效。
+ */
+function selectionContext(range: Range): { pre: string; post: string } {
+  try {
+    const selected = range.toString() || "";
+    const startText = range.startContainer.textContent || "";
+    const off = range.startOffset;
+    const pre = startText.slice(Math.max(0, off - 30), off).trim();
+    const endText = range.startContainer === range.endContainer
+      ? startText
+      : (range.endContainer.textContent || "");
+    const post = endText.slice(range.endOffset, range.endOffset + 30).trim();
+    if (range.startContainer === range.endContainer || !selected) {
+      return { pre, post };
+    }
+    // 跨节点：从共同祖先的拼接文本里找回选区，再取两侧各 30 字
+    const full = range.cloneRange();
+    full.selectNodeContents(range.commonAncestorContainer);
+    const all = full.toString();
+    const idx = all.indexOf(selected.slice(0, 24));
+    if (idx >= 0) {
+      const after = idx + selected.length;
+      return {
+        pre: all.slice(Math.max(0, idx - 30), idx).trim() || pre,
+        post: all.slice(after, after + 30).trim() || post,
+      };
+    }
+    return { pre, post };
+  } catch {
+    return { pre: "", post: "" };
+  }
+}
 
 /** 后端返回的标注 → 前端记录。旧记录没有 color/style，用默认值兜底。 */
 function toRecord(a: Annotation, broken = false): HighlightRecord {
@@ -95,6 +134,8 @@ function toRecord(a: Annotation, broken = false): HighlightRecord {
     at: a.at ?? 0,
     color: a.color ?? "",
     style: HIGHLIGHT_STYLES.some((s) => s.id === style) ? style : "highlight",
+    pre: a.pre ?? "",
+    post: a.post ?? "",
     broken,
   };
 }
@@ -431,6 +472,9 @@ export function useHighlights(
       chapter: string,
       color: string,
       style: HighlightStyle,
+      // 别处（查词笔记）复用高亮层时不传 → 默认空串，保持兼容
+      pre: string = "",
+      post: string = "",
     ): Promise<HighlightRecord | null> => {
       const view = viewRef.current;
       if (!view || !text || !cfi) {
@@ -446,6 +490,8 @@ export function useHighlights(
         at: Date.now(),
         color,
         style,
+        pre,
+        post,
         broken: false,
       };
       const painted = await drawOne(rec);
@@ -456,7 +502,7 @@ export function useHighlights(
       setPending((prev) => [...prev, rec]);
       pendingRef.current = [...pendingRef.current, rec];
       try {
-        const res = await api.addAnnotation(key, text, cfi, chapter, color, style);
+        const res = await api.addAnnotation(key, text, cfi, chapter, color, style, pre, post);
         if (!res.ok) throw new Error(res.error || "保存失败");
         const saved = toRecord(res.item as Annotation);
         // 用后端返回的 id 换掉临时 id（临时 id 只是乐观更新期间用）
@@ -553,8 +599,9 @@ export function useHighlights(
       if (!text) return;
       let cfi = "";
       let chapter = "";
+      let range: Range;
       try {
-        const range = sel.getRangeAt(0);
+        range = sel.getRangeAt(0);
         const contents = view.renderer?.getContents?.()[0];
         const index = contents?.index ?? 0;
         cfi = view.getCFI(index, range) || "";
@@ -564,6 +611,8 @@ export function useHighlights(
         return;
       }
       if (!cfi) return;
+      // F-03：前后文与选区一起取，失败退化空串（selectionContext 内部兜底）
+      const { pre, post } = selectionContext(range);
       // 同一个选区重复触发（点两次）不重复记。
       //
       // 判据是「当前是否真的已有这条高亮」，而不是「上次划的是不是同一个 cfi」——
@@ -574,7 +623,8 @@ export function useHighlights(
       );
       if (already) return;
       lastCfiRef.current = cfi;
-      await highlight(text, cfi, chapter, defaultColorRef.current, defaultStyleRef.current);
+      await highlight(text, cfi, chapter, defaultColorRef.current, defaultStyleRef.current,
+                      pre, post);
     },
     [viewRef, highlight],
   );

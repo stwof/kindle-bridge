@@ -299,6 +299,9 @@ export function Export() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState("");
+  // F-03：自产标注导出的独立状态，别和「导出选中书籍」共用一个 result
+  const [annotBusy, setAnnotBusy] = useState("");
+  const [annotMsg, setAnnotMsg] = useState("");
 
   useEffect(() => {
     api.shelf().then(setBooks).catch((e) => setError(String(e)));
@@ -324,11 +327,54 @@ export function Export() {
     }
   };
 
+  const runAnnot = async (fmt: "md" | "csv" | "json") => {
+    setAnnotBusy(fmt);
+    setAnnotMsg("");
+    try {
+      const res = await api.exportAnnotations(fmt);
+      if (!res.ok || !res.filename || !res.content_b64) {
+        setAnnotMsg(res.error || "导出失败：核心没有返回文件内容");
+        return;
+      }
+      const path = await api.saveTextFile(res.filename, res.content_b64);
+      setAnnotMsg(`已导出 → ${path}`);
+    } catch (e) {
+      const msg = String(e);
+      setAnnotMsg(msg.includes("已取消保存") ? "已取消保存" : `导出失败：${msg}`);
+    } finally {
+      setAnnotBusy("");
+    }
+  };
+
   return (
     <Panel title="导出" eyebrow="EXPORT" error={error}>
       <p className="panel-note">
         选中书籍后导出到 export/wechat-read/；不勾选时后端会拒绝，避免误导全库。
       </p>
+      <div className="export-group">
+        <h3>导出我的标注（阅读器划词）</h3>
+        <p className="panel-note">
+          仅导出你在阅读器里自己划的词（annotations.json），<strong>不含 Kindle 设备上的标注</strong>。
+          设备标注请用上方的「导出选中」或标注页（导出 Kindle 标注）。
+        </p>
+        <div className="export-bar">
+          {(["md", "csv", "json"] as const).map((fmt) => (
+            <button
+              key={fmt}
+              className="mini"
+              disabled={!!annotBusy}
+              onClick={() => void runAnnot(fmt)}
+            >
+              {annotBusy === fmt ? "导出中…" : `我的标注 · ${fmt.toUpperCase()}`}
+            </button>
+          ))}
+        </div>
+        {annotMsg && (
+          <p className={annotMsg.startsWith("已导出") ? "result-line" : "result-line bad"}>
+            {annotMsg}
+          </p>
+        )}
+      </div>
       <div className="export-bar">
         <button className="mini primary" disabled={busy || !picked.size} onClick={run}>
           {busy ? "导出中…" : `导出选中（${picked.size}）`}

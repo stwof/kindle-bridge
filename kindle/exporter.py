@@ -30,6 +30,91 @@ def _loc(item: dict) -> str:
     return " · ".join(parts)
 
 
+def _fmt_time(at) -> str:
+    """unix 秒 → 本地时区 ISO8601（秒精度）。三种自产标注格式共用此口径。"""
+    try:
+        secs = float(at or 0)
+    except (TypeError, ValueError):
+        return ""
+    if secs <= 0:
+        return ""
+    try:
+        return datetime.fromtimestamp(secs).isoformat(timespec="seconds")
+    except (OSError, OverflowError, ValueError):
+        return ""
+
+
+def _local_item(it: dict) -> dict:
+    """自产标注单条归一化：旧记录缺字段时降级，三格式共用同一份口径。"""
+    color = str(it.get("color") or "")
+    style = str(it.get("style") or "") or "highlight"
+    at = it.get("at") or 0
+    return {
+        "chapter": str(it.get("chapter") or ""),
+        "text": str(it.get("text") or ""),
+        "pre": str(it.get("pre") or ""),
+        "post": str(it.get("post") or ""),
+        "color": color,
+        "style": style,
+        "at": at,
+        "time": _fmt_time(at),
+    }
+
+
+def local_annotations_md(groups: list[dict]) -> str:
+    """阅读器自产标注 → 单个 Markdown 文件（不是按书拆分）。"""
+    total = sum(len(g.get("items") or []) for g in groups)
+    lines = ["# 我的标注", "", f"- 导出时间：{_now()}",
+             f"- 书籍数：{len(groups)}　标注数：{total}", ""]
+    for g in groups:
+        title = str(g.get("title") or "")
+        author = str(g.get("author") or "") or "未知作者"
+        lines.extend([f"# {title}", "", f"> {author}", ""])
+        for raw in (g.get("items") or []):
+            it = _local_item(raw)
+            if it["chapter"]:
+                lines.extend([f"## {it['chapter']}", ""])
+            lines.append(f"> {it['text'] or '（无内容）'}")
+            if it["pre"]:
+                lines.append(f"> 前：{it['pre']}")
+            if it["post"]:
+                lines.append(f"> 后：{it['post']}")
+            meta = [f"颜色：{it['color'] or '默认'}", f"样式：{it['style']}",
+                    f"时间：{it['time'] or '—'}"]
+            lines.extend([f"<sub>{' · '.join(meta)}</sub>", ""])
+    return "\n".join(lines)
+
+
+def local_annotations_csv(groups: list[dict]) -> str:
+    """阅读器自产标注 → CSV 文本；编码由调用方用 utf-8-sig 补 BOM。"""
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["书名", "作者", "章节", "原文", "前文", "后文", "颜色", "样式", "时间"])
+    for g in groups:
+        for raw in (g.get("items") or []):
+            it = _local_item(raw)
+            w.writerow([g.get("title") or "", g.get("author") or "", it["chapter"],
+                        it["text"], it["pre"], it["post"], it["color"],
+                        it["style"], it["time"]])
+    return buf.getvalue()
+
+
+def local_annotations_json(groups: list[dict]) -> str:
+    """阅读器自产标注 → JSON 文本（UTF-8 无 BOM）。"""
+    books = []
+    for g in groups:
+        books.append({
+            "title": g.get("title") or "",
+            "author": g.get("author") or "",
+            "items": [_local_item(raw) for raw in (g.get("items") or [])],
+        })
+    return json.dumps({
+        "generator": "Kindle 桥 · 我的标注",
+        "exported_at": _now(),
+        "books": books,
+    }, ensure_ascii=False, indent=2)
+
+
 def highlights_markdown(groups: list[dict], device: dict | None = None) -> dict[str, str]:
     """每本书一个 Markdown 文件，外加一个总索引。"""
     files: dict[str, str] = {}
@@ -174,6 +259,13 @@ def build_export(kind: str, groups: list[dict], words: list[dict],
                  device: dict | None = None) -> tuple[str, bytes, str]:
     """返回 (下载文件名, 字节内容, MIME)。kind 见常见取值。"""
     dev = device or {}
+    # F-03：自产标注（Tauri 阅读器划词）单独三分支；只吃 groups，绝不碰 dev。
+    if kind == "local-annotations-md":
+        return ("我的标注.md", local_annotations_md(groups).encode("utf-8"), "text/markdown")
+    if kind == "local-annotations-csv":
+        return ("我的标注.csv", local_annotations_csv(groups).encode("utf-8-sig"), "text/csv")
+    if kind == "local-annotations-json":
+        return ("我的标注.json", local_annotations_json(groups).encode("utf-8"), "application/json")
     if kind == "highlights-md":
         return ("Kindle标注_Markdown.zip", make_zip(highlights_markdown(groups, dev)), "application/zip")
     if kind == "highlights-csv":
