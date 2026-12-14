@@ -640,8 +640,23 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 #### 实现方案（两级回落 + 双向提示）
 
 **Tk 侧（`desktop/epubdoc.py` + `desktop/ui/pages/reader.py`）**
-1. **`epubdoc` 暴露 spine 顺序 + CFI→章节映射**：把 `__init__` 里的局部变量 `spine`（`epubdoc.py:231`）保存为实例属性 `self._spine_hrefs`（按 spine 顺序的规范化 href）；新增 `locate_by_cfi(cfi) -> tuple[int, int, int] | None`：正则 `^epubcfi\(/6/(\d+)` 取 spine 索引 → `self._spine_hrefs[N-1]` → `chapter_index(href)` → 返回 `(章索引, 0, 0)`。
-   **⚠️ spine 索引可能越界或指向无正文的页（如封面）→ 返回 None 走兜底，不抛错。**
+1. **`epubdoc` 暴露 spine 顺序 + CFI→章节映射**：
+   - 把 `__init__` 里的 spine 解析**拆成两个列表**：`spine_all`（**完整** spine，含 `linear="no"` → 供 CFI 索引用）与 `spine_linear`（排除 linear=no → 供**章节构建**用，避免词典/索引页变成用户可见章节）。
+   - 新增实例属性 `self._spine_hrefs`（按 spine 顺序的规范化 href，**长度恒等于 `len(spine_all)`**）；**被跳过的项（manifest 缺 / href 不在 zip / 非 HTML / 无正文封面）必须占位**，否则后面索引整体错位。
+   - 新增 `locate_by_cfi(cfi) -> tuple[int, int, int] | None`：
+     - 正则 `^epubcfi\(/6/(\d+)` 取 `N`；
+     - **spine 索引 = `N//2 - 1`**（见下方勘误）；
+     - → `self._spine_hrefs[索引]` → `chapter_index(href)` → 返回 `(章索引, 0, 0)`。
+   - **⚠️ spine 索引可能越界或指向无正文的页（如封面）→ 返回 None 走兜底，不抛错。**
+
+   > **⚠️ 2026-12-14 团长勘误：spine 索引是 `N//2 - 1`，不是 `N - 1`。**
+   > EPUB CFI 规范：**spine 的每个 `<itemref>` 贡献 2 个 CFI 位置**（偶数 = itemref 本身，奇数 = 其子元素）
+   > → 第 k 个 itemref 的 CFI 位置是 `/6/(2k)` → **索引 = `N//2 - 1`**。
+   > 三条独立证据：① 真实 `progress.json` 里所有 CFI 的 `/6/N` = **[2,4,6,10,12,14,54] —— 全为偶数**；
+   > ② 真实书签反查 `/6/2` → 「学而篇」（论语第 1 篇 ✓，`N-1` 会给「为政篇」✗）；
+   > ③《紅樓夢》`/6/4` → `N//2-1` 得「第 1 章」，`N-1` 得「第 3 章」。
+   > **教训：用自己构造的 CFI 验证「解析公式」是危险的** —— `/6/3`（奇数）根本不是 foliate 会生成的合法 CFI，
+   > 用它验证会「自洽但全错」。**验证解析公式必须用真实产生的 CFI。**
 2. **`epubdoc.py:409 locate()` 增加 CFI 容错** —— 解析不出时两级回落：
    - **一级（精确到章）**：用 `locate_by_cfi()` 把 CFI 映射到 Tk 章节；
    - **二级（兜底）**：一级失败再退回 percent 折算（`epubdoc.py:422 progress()` 的反向计算）。
