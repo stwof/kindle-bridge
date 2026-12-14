@@ -712,6 +712,7 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 - **⚠️ `linear="no"` 的 spine 口径（2026-12-14 实测，最易复发的坑）**：foliate **保留** `linear="no"` 的项（`epub.js:650` 不过滤、`epub.js:702` 自己解析 CFI 用的就是这个 spine）→ **CFI 的 `/6/N` 是「含 linear=no 的完整 spine」下标**；而 `epubdoc.py:249` 历史上**排除**了它 → 有此类项的书**整体偏章**。**`_spine_hrefs` 必须按 foliate 口径构建，且被跳过的项（manifest 缺 / 不在 zip / 非 HTML / 无正文封面）必须占位**，否则索引整体错位。⚠️ **本机书库全部 linear=no 为 0 → 本机测不出来，必须合成样本测**。
 - **⚠️ snippet 可能短到 3 字**：段落本身很短时（如章节名「微子篇」），`kb_core.py:258` 的 snippet 只有 3 字，而 `rangeFromSnippet` 只要求 ≥2 字 → 在书里**极易重复命中**。这属于方向 3 的已知精度上限，文案不得称「精确恢复」。
 - **⚠️ 真实书库会变**：`inbox/` 与 `bookshelf/` 是用户实时数据，会被回归脚本等操作改动 → **测试一律用合成样本或临时目录副本**，不得依赖某本特定书在架。
+- **⚠️ 现有 bug（2026-12-14 实测，P0-f 顺带修）**：`_merge_tiny_chapters` 合并后 `self.chapters` 变短，但 `_by_href` 里**残留合并前的旧下标** → `chapter_index()` 返回越界索引 → `epubdoc.py:419` 的 `self.chapters[ci]` **抛 IndexError**。实测《杜甫诗集》有 **2256 条**越界条目、《唐诗三百首》**614 条**。**用户可感知路径**：Tk 版打开被合并过的书（诗词/经文类）→ 点指向旧章节的书签 → **直接崩溃**。P0-f 要改 `locate()` 的调用路径（进度恢复 + 书签点击），不修就等于把已确认的崩溃留在本轮路径上。修法：`locate()` 加 `ci >= len(self.chapters)` 上界检查 → 返回 None 而非抛异常。
 
 ---
 
