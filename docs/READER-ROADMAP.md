@@ -580,21 +580,50 @@ for (const { range, excerpt } of matcher(doc, query)) {
 
 **不丢数据**：书签失效是显式报错，进度失效是静默归零。**「静默丢进度伤信任」是本项提为 P0 的唯一理由**。
 
-#### 修复方案：文本载荷反查为主路径，percent 回落为兜底
+#### 修复方案：CFI → spine 映射为主路径，percent 回落为兜底
 
-**已核实的依据**：
-- Tauri 建的 **annotation 带 `text`**（选区原文，`useMarks.ts:73`）、**bookmark 带 `excerpt`**（正文首 60 字，`useMarks.ts:51`），且 `kindle/reader.py:720-733` 已把 `text`/`excerpt` **落盘**到 `bookshelf/annotations.json` / `bookmarks.json`；
-- Tk 侧 `desktop/epubdoc.py:430 search()` **已有全文扫描能力**。
+> **⚠️ 2026-12-14 团长实测勘误**：本节原方案是「文本载荷反查（excerpt/text）」，**实测不成立**，
+> 已改为「CFI → spine 映射」。原方案的错误与证据见下方勘误框，**不要按原方案实现**。
 
-→ **Tk 侧遇 CFI 串时，用 `excerpt`/`text` 反查一次即可命中到段落，精度接近 exact，完全不需要解析 CFI。** 改造点只是给 `epubdoc` 加一个 `locate_by_text()`，复用 `search()` 的扫描逻辑。
+**原方案的错误（实测证据，团长 2026-12-14 复核）**：
 
-**为什么这比 percent 回落更好**：
+1. **`excerpt` 与书签位置无关**。`app/src/pages/reader/useMarks.ts:57-60` 的取法是
+   `(doc.body.textContent).replace(/\s+/g," ").trim().slice(0,60)` —— `body.textContent` 是
+   **整本书的正文**，slice(0,60) 取的是**全书开头 60 字**。真实数据印证（`bookshelf/bookmarks.json`）：
+   `cfi=epubcfi(/6/2!/4,/2,/6/1:12)`（第 1 节第 12 字符）配的 excerpt 是「唐诗三百首 · 五言绝句 ·
+   行宫 寥落古行宫…」（**全书开头**）；另一条书签的 excerpt 更是**空串**。
+2. **反查实测两个场景都失败**（样本 `_test/f02/fixtures/hl-book.epub`，Tk 侧解析正常：3 章 / 每章 10 blocks）：
+   场景 A（假设 excerpt = 当前位置正文「色标 MARK3。」）→ 命中 Tk **章 0**，而目标在**章 1**（落错章）；
+   场景 B（真实 excerpt = 全书前 60 字）→ **命中 None**（整串找不到）。
+3. **进度方向根本没有文本载荷**。`bookshelf/progress.json` 全部 20 条记录的字段集合 =
+   `['at','cfi','chapter','percent']` —— **无正文文本**。而失效 1（静默归零）恰恰是**进度**方向，
+   「反查」这条路在它上面**物理上不可能**。
 
-| 对比 | percent 回落 | **文本载荷反查（采纳）** |
+**结论**：若按原方案实现，会得到「看起来修了、实际仍跳错地方」的功能 —— **比不修更糟**
+（用户以为定位准了）。
+
+**修正后的方案：CFI 的 `/6/N` 就是 spine 索引（1-based）**。
+
+- `desktop/epubdoc.py:231-257` **已经在解析 spine**（`spine.append(el.attrib.get("idref",""))`），
+  且 `_by_href` 保存了 href → 章节索引映射；
+- 于是 **CFI → spine 索引 → href → `chapter_index(href)` → Tk 章节** 是一条**精确**的链。
+
+**实测验证**（`唐诗三百首`，spine=3 / Tk 章节=2）：
+```
+epubcfi(/6/2!) → spine[1]='OEBPS/…-0-0.txt.xhtml' → Tk 章 0 '第 1 章'  ✓
+epubcfi(/6/3!) → spine[2]='OEBPS/…-0-1.txt.xhtml' → Tk 章 1 '第 2 章'  ✓
+```
+
+| 对比 | percent 回落 | **CFI → spine 映射（采纳）** |
 |------|-------------|---------------------|
-| 精度 | `epubdoc.py:422 doc.progress()` **按块数线性折算**，与 foliate 的 CFI 位置不同源，**可能偏几章** —— 而 Tk 的定位粒度是「章 + 段」，**偏几章等于定位完全不可用** | **内容寻址**，与 CFI 的 DOM 路径无关，**天然规避了「foliate 渲染后 DOM 节点路径 vs Tk 自研 HTMLParser 切块口径不同」这个根本矛盾** —— 不需要维护脆弱的对齐表 |
-| 成本 | 零额外开发 | 一个函数（`locate_by_text()`）+ 复用已有 `search()` 扫描 |
-| 命中同文多处 | 不涉及 | 可能命中**同文的第一处**而非用户标记的那处（古籍重章、诗歌重复段落）—— 已知精度上限，如实告知用户即可 |
+| 精度 | `epubdoc.py:422 doc.progress()` **按块数线性折算**，与 foliate 的 CFI 位置不同源，**可能偏几章** | **精确到章** —— spine 顺序是 EPUB 的规范顺序，两端同源 |
+| 成本 | 零额外开发 | `epubdoc` 暴露 spine 顺序 + 一个 CFI→spine 索引的正则解析 |
+| 依赖文本口径 | 不依赖 | 不依赖（**这是关键** —— foliate 的渲染 DOM 与 Tk 的 HTMLParser 切块口径不同，反查必然踩坑） |
+| 受章节合并影响 | 不受 | 不受（用 `_by_href` 查章节索引，而非把 spine 序号当章节号 —— `epubdoc.py:365 _merge_tiny_chapters()` 会让两者错位） |
+
+**⚠️ 精度上限（必须如实告知用户）**：CFI 的**字符偏移**（如 `/4/2[pg-header]/1:12`）**无法**映射到
+Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只能定位到「章」，段落只能给 0**。
+提示文案应写「已定位到第 N 章」而非「已精确恢复位置」。
 
 **明确不做的两个方案（理由写实）**：
 
@@ -604,12 +633,13 @@ for (const { range, excerpt } of matcher(doc, query)) {
 #### 实现方案（两级回落 + 双向提示）
 
 **Tk 侧（`desktop/epubdoc.py` + `desktop/ui/pages/reader.py`）**
-1. **新增 `epubdoc.locate_by_text(needle)`**：复用 `epubdoc.py:430 search()` 的扫描逻辑，返回命中段落的 `(chapter, para, char)`。
+1. **`epubdoc` 暴露 spine 顺序 + CFI→章节映射**：把 `__init__` 里的局部变量 `spine`（`epubdoc.py:231`）保存为实例属性 `self._spine_hrefs`（按 spine 顺序的规范化 href）；新增 `locate_by_cfi(cfi) -> tuple[int, int, int] | None`：正则 `^epubcfi\(/6/(\d+)` 取 spine 索引 → `self._spine_hrefs[N-1]` → `chapter_index(href)` → 返回 `(章索引, 0, 0)`。
+   **⚠️ spine 索引可能越界或指向无正文的页（如封面）→ 返回 None 走兜底，不抛错。**
 2. **`epubdoc.py:409 locate()` 增加 CFI 容错** —— 解析不出时两级回落：
-   - **一级（精确）**：用调用方传入的 `excerpt`/`text` 调 `locate_by_text()` 反查；
-   - **二级（兜底）**：反查不到再退回 percent 折算（`epubdoc.py:422 progress()`）。
-   - 需把 `percent` 与可选的 `excerpt`/`text` 传入 `locate()`（当前签名 `locate(loc)` 只吃串）。
-3. **`reader.py:_opened()` 检测到「`loc` 是 CFI 且发生了回落」时给一次 toast**（如「此书的进度由 Tauri 版记录，已按文本定位恢复」），避免用户以为进度凭空丢失。改动点 `reader.py:534-540`。**同一本书不反复弹**（用一次性标记）。
+   - **一级（精确到章）**：用 `locate_by_cfi()` 把 CFI 映射到 Tk 章节；
+   - **二级（兜底）**：一级失败再退回 percent 折算（`epubdoc.py:422 progress()` 的反向计算）。
+   需把 `percent` 传入 `locate()`（当前签名 `locate(loc)` 只吃串）。
+3. **`reader.py:_opened()` 检测到「`loc` 是 CFI 且发生了回落」时给一次 toast**（如「此书的进度由 Tauri 版记录，已定位到第 N 章」），避免用户以为进度凭空丢失。改动点 `reader.py:534-540`。**同一本书不反复弹**（用一次性标记）。
 4. **`reader.py:1063` 的文案改为指明来源**：「此书签由 Tauri 版创建，请在 Tauri 版打开」（而不是含糊的「定位已失效」）。
 
 **Tauri 侧（`app/src/pages/reader/useMarks.ts`）—— 这一处几乎零成本**
@@ -632,18 +662,22 @@ for (const { range, excerpt } of matcher(doc, query)) {
 
 #### 验收标准（可测）
 
-1. **方向 1（静默归零，最高优先级）**：Tauri 版读完一本书（产生 CFI 进度）→ Tk 版打开同一本书 → **恢复到正确的章节**（优先按 `excerpt`/文本反查命中段落，反查不到才按百分比），且**弹出一次明确 toast**（不是静默跳到第 0 章）。
+1. **方向 1（静默归零，最高优先级）**：Tauri 版读完一本书（产生 CFI 进度）→ Tk 版打开同一本书 → **恢复到正确的章节**（按 CFI 的 spine 索引精确映射到 Tk 章节；映射失败才按百分比兜底），且**弹出一次明确 toast**（不是静默跳到第 0 章）。
+   > 2026-12-14 勘误：原表述「优先按 `excerpt`/文本反查命中段落」的前提不成立（见「修复方案」节的实测证据）——`excerpt` 是全书开头 60 字、与书签位置无关，且进度记录根本没有文本载荷。**断言口径改为「定位到的 Tk 章节索引 == 该 CFI 的 spine 索引对应章节」**，精度上限是章（段落为 0），文案写「已定位到第 N 章」。
 2. **方向 2**：Tauri 版加书签 → Tk 版点击 → 提示**指明来源**（「此书签由 Tauri 版创建，请在 Tauri 版打开」），而不是含糊的「定位已失效」。
 3. **方向 3**：Tk 版加 3 个书签 → Tauri 版打开 → **3 个全部出现在列表且点击能跳到正确的章**（走 `api.resolve` 降级链路），失败时提示「此书签由 Tk 版创建，可能因书籍重排失效」而非静默无反应。
 4. **回归**：现有 CFI 书签在 Tauri 侧的跳转行为**不得有任何变化**（回归测试逐条比对改前改后结果）；现有 `kb:` 存量记录（实测 7 条）在 Tauri 版打开时**均能恢复到正确章节**；Tk 版打开 EPUB 的常规路径（`kb:` 进度）行为完全不变。
 5. **不引入新失败 / 不产生噪音**：Tk 版打开 EPUB 不出现额外 toast 噪音（**只有 CFI 回落时才提示一次**，同一本书重复打开不反复弹）。
 6. **范围正确**：Tk 侧改动只作用于 `epubdoc`（仅 EPUB 路径）；MOBI/PDF/TXT 在 Tk 版走不到这条路径，**不产生副作用**。
-7. **反查命中率**：用 3 本有重复段落的书（古籍/诗集）验证——反查命中的是**同文的第一处**时，提示语应说明「已定位到文中相同段落」而非宣称精确命中。
+7. **映射越界与异常输入**：CFI 的 spine 索引越界 / 指向无正文的页（如封面页）/ 格式非法（如 `epubcfi(/6/abc!)`）时，`locate_by_cfi()` 返回 None → 走 percent 兜底，**不抛异常、不静默归零**。
+   > 2026-12-14 勘误：原表述基于「反查命中同文第一处」——该场景在 spine 映射方案下不存在（映射是精确的），改为覆盖映射失败的各类输入。
 8. **lansync 不破坏**：在两端各写一次进度后触发一次局域网同步，**两端各自的定位串都不被对方覆盖**（收到非本端格式的串时保留原值）。
 
 #### 风险与边界
 
-- **反查精度依赖 excerpt/text 的唯一性**：Tauri 写入的 bookmark excerpt 是「正文首 60 字」（`useMarks.ts:51`），annotation text 是选区原文（`useMarks.ts:73`）。**同一段首 60 字在书中重复出现的概率低但非零**（古籍重章、诗歌重复段落）→ 反查可能命中同文的第一处而非用户标记的那处。**这是已知精度上限，如实告知用户即可。**
+- **⚠️ 2026-12-14 勘误**：原风险条目基于「反查依赖 excerpt/text 唯一性」——**该前提已随方案更正而失效**（excerpt 是全书开头 60 字，与位置无关）。改用 spine 映射后，**不再有「命中同文第一处」的精度问题**。
+- **精度上限：只能定位到「章」**：CFI 的字符偏移无法映射到 Tk 的 blocks（无偏移信息）→ 段落只能给 0。文案与提示必须写「已定位到第 N 章」，**不能宣称「精确恢复位置」**。
+- **spine 映射的前提**：两端必须对同一本书用**同一份 EPUB 的 spine 顺序**。若 Tauri 侧读的是重排后的 MOBI/FB2（非 EPUB），Tk 侧根本打不开该书，不构成场景（见「范围：仅 EPUB」）。但 **Tauri 侧若对 EPUB 做过重排再写 CFI**，spine 索引会与原书错位 —— 此路径目前不存在（Tauri 的 EPUB 直读不改 spine），但**未来若引入重排必须重新评估本项**。
 - **percent 兜底可能偏几章**：`epubdoc.py:422 progress()` 按块数线性折算，与 foliate 的 CFI 位置不同源。**仅在反查失败时使用**，且 Tk 版有 `reader.py:897 _scrub_chapter` 的章节滑杆可二次定位。
 - **只覆盖 EPUB**：Tk 侧改动都作用于 `epubdoc`，MOBI/PDF/TXT 在 Tk 版走不到这条路径。
 - **不丢数据**：书签失效是显式报错，进度失效是静默归零——**本项消除的是「静默」这一类**，不改变「Tk 版无法解析 foliate CFI」这个客观限制。
