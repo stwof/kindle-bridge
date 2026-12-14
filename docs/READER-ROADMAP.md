@@ -649,14 +649,18 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 3. **`reader.py:_opened()` 检测到「`loc` 是 CFI 且发生了回落」时给一次 toast**（如「此书的进度由 Tauri 版记录，已定位到第 N 章」），避免用户以为进度凭空丢失。改动点 `reader.py:534-540`。**同一本书不反复弹**（用一次性标记）。
 4. **`reader.py:1063` 的文案改为指明来源**：「此书签由 Tauri 版创建，请在 Tauri 版打开」（而不是含糊的「定位已失效」）。
 
-**Tauri 侧（`app/src/pages/reader/useMarks.ts`）—— 这一处几乎零成本**
-5. **`useMarks.ts:115 jumpTo` 复用已跑通的迁移逻辑**：locator 以 `kb:` 开头 → 走 `api.resolve(key, locator)` 拿 `{href, snippet}` → `view.goTo(href)` → 用 `app/src/lib/cfi.ts:54 rangeFromSnippet(doc, snippet)` 反查 Range → `view.getCFI(index, range)` → `view.goTo(cfi)`；片段找不到则降级 `view.goToFraction(percent)`。
-   **关键省工点**：`useReaderRuntime.ts:133-160` **已经实现了完整的 `kb:` → CFI 迁移**（`api.resolve` → `resolveHref` → `rangeFromSnippet` → `getCFI`），只是 `useMarks.jumpTo` 没调用它 —— **把它抽成公共函数给 `jumpTo` 复用即可，不必新写。**
+**Tauri 侧（`app/src/pages/reader/useMarks.ts`）**
+5. **`useMarks.ts:131 jumpTo` 复用已跑通的迁移逻辑**：locator 以 `kb:` 开头 → 走 `api.resolve(key, locator)` 拿 `{href, snippet}` → **`view.goTo(sectionIndex)` 先把该 section 渲染出来** → 取 `view.renderer.getContents()[0].doc` → 用 `app/src/lib/cfi.ts:54 rangeFromSnippet(doc, snippet)` 反查 Range → `view.getCFI(index, range)` → `view.goTo(cfi)`；片段找不到则降级 `view.goToFraction(percent)`。
+   **关键省工点**：`useReaderRuntime.ts:141-163` **已经实现了完整的 `kb:` → CFI 迁移**（`api.resolve` → `resolveHref` → `rangeFromSnippet` → `getCFI`），只是 `useMarks.jumpTo` 没调用它 —— **把它抽成公共函数给 `jumpTo` 复用即可，不必新写。**
+   **⚠️ 顺序不能反**：foliate 的正确用法是「先 `goTo(section index)` 渲染出来，再在该 doc 里找 range」—— `useReaderRuntime.ts:145` 的生产代码就是这么做的。**不能试图在未渲染的 section 里找 range。**
+   **⚠️ 抽公共函数时 `api.saveProgress` 必须可选且默认关** —— `useReaderRuntime.ts:154` 那次回写是「打开书时的迁移」行为，**书签跳转 ≠ 阅读进度**，带进 `jumpTo` 会把用户的浏览位置改成书签位置。
 6. 兜底仍失败时**提示明确来源**：「此书签由 Tk 版创建，可能因书籍重排失效」。
+   **⚠️ 精度上限（如实告知）**：`snippet` 是**段落内 24 字窗口**（`kb_core.py:258`），`rangeFromSnippet` 归一化后 `indexOf` 命中**第一处** → 书里有重复段落时（古籍/诗集常见）可能跳到同文的第一处。**文案不能说「精确恢复」**。
+   **⚠️ TXT 书 + `kb:` 进度**：Tk 对 TXT 也写 `kb:` 串，但 href 是 EPUB 语义 → `api.resolve` 返回 `unsupported`。此时**应提示「此进度由桌面版记录，但该书是纯文本，无法按位置恢复」**，**不要调 `goToFraction`**（TXT 的百分比定位与 EPUB 不是一回事，盲跳体验很差）。
 
 **后端零改动**：不需要新增 `@method`。`kb_core.py:227 m_progress_resolve` 已能解析 `kb:` 串 → 返回 `{href, chapter, snippet}`。
 
-**工作量依据**：Tauri 侧几乎不计成本（复用已跑通的迁移逻辑，抽公共函数即可）；Tk 侧是「一个 `locate_by_text()` + `locate()` 两级回落 + 一个 toast + 一句文案」四处小改，**合计 1–1.5 人日**。**拿 1–1.5 人日换掉「静默丢进度」，这个交易没有任何理由不做**——这是本项提为 P0 的成本依据，也是它不必单独占一个批次、可并入批次 1b 的原因。
+**工作量依据**：Tauri 侧几乎不计成本（复用已跑通的迁移逻辑，抽公共函数即可）；Tk 侧是「`epubdoc` 暴露 spine 顺序 + 一个 `locate_by_cfi()` + `locate()` 两级回落 + 一个 toast + 一句文案」四处小改，**合计 1–1.5 人日**。**拿 1–1.5 人日换掉「静默丢进度」，这个交易没有任何理由不做**——这是本项提为 P0 的成本依据，也是它不必单独占一个批次、可并入批次 1b 的原因。
 
 #### 与 D1 决策的关系（不矛盾）
 
