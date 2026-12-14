@@ -45,7 +45,7 @@
 |------|------|------|------|--------------|--------------|--------|
 | F-01 | 书内全文搜索（foliate `search.js` + CFI 定位 + 局部/全书两档） | 搜索 | **P0** | 3–4 | ⚠️ 部分（Tk 有但语义更弱、无 MOBI 直读覆盖） | F-00 |
 | F-02 | 视觉高亮体系（划词即显色 + 5 样式 × 6 色 + 跨页连续 + 持久化） | 标注 | **P0** | 5–8 | ⚠️ 部分（Tk 只有纯文本标注） | F-00 |
-| F-03 | 自产标注导出（Markdown / CSV / JSON） | 标注 | **P0** | 3–4 | ⚠️ 部分（`exporter.py` 只有设备 clippings 通道） | F-02 数据模型 |
+| F-03 | 自产标注导出（Markdown / CSV / JSON） | 标注 | **P0** | 3–4 | ✅ **已完成**（2026-12-14，`exporter.py` 三纯函数 + 四层链路 + Rust 保存对话框） | F-02 数据模型 |
 | F-04 | 阅读器内朗读（句级跟随高亮 + 自动续读 + 降级链） | 排版 | **P0** | 5–7 | ✅ `reader.py:1005 speak_page()` | F-02 高亮渲染层 + **sidecar 线程池（硬前置）** |
 | P0-f | **跨形态定位串互通缺口**（Tk 侧文本反查兼容读 CFI + 双向提示 + Tauri 侧 `kb:` 兜底） | 治理 | **P0** | 1–1.5 | ⚠️ 部分（Tk 侧需四处小改） | 无（与 F-01 解耦） |
 | F-21 | 跨端定位串**收敛治理**（把 P0-f 的散落兜底抽成统一 `useLocator` + `locator.resolve`） | 治理 | P1 | 2–3 | ⚠️ 部分 | P0-f（兜底已就位，本项做收敛） |
@@ -409,6 +409,29 @@ for (const { range, excerpt } of matcher(doc, query)) {
 ---
 
 ### F-03 自产标注导出【P0 / 3–4 人日】
+
+> **✅ 已完成（2026-12-14）**。提交链：`9e858de`（四层链路 + 前后文）→ `a9e9631`（防假绿）
+> → `a529802`（Tk 侧入口 + 文案）→ `e33a220`（修 mock 吞字段）。验收：`_test/f03-verify.py` 18 项全绿，
+> 已注册进回归「自产标注导出」项。
+>
+> **落地形态**：四层打通 `exporter.py`（3 纯函数 + `build_export` 追加 3 分支）→ `services.py`
+> （`export_local_annotations` + `export_data` 分流）→ `kb_core.py`（`@method("export.annotations")`，
+> base64）→ `core.ts`（`exportAnnotations` 走 `coreCall` / `saveTextFile` 走 **`rustCall`**）→
+> `lib.rs`（`save_text_file` 保存对话框 + METHODS 白名单）。**Tk 侧导出页也加了「我的标注」三项**，
+> 与设备标注明确分组区分。
+>
+> **给后续开发的三个坑**：
+> 1. **`coreCall` 只走 sidecar 方法表**，Tauri command 必须用 `core.ts:66` 的 `rustCall`
+>    （`invoke(cmd, args)`）。用错会白找半天。
+> 2. **mock 少复制一个字段，功能就永远测不出值**。本项的 `pre`/`post` 曾在真实浏览器里
+>    全是空串——根因是 harness 的 `annotation.add` mock 漏了这两个字段（产品代码是对的）。
+>    **端到端链路必须真跑浏览器**，Python 侧直接调 `add_annot` 会绕过前端取值逻辑。
+> 3. **测前后文要用长本**（`hl-long.epub` 有 852 字段落）；`hl-book.epub` 段落多只有 9~14 字，
+>    划 6 字只剩 3 字上下文，测不出东西。短段落应断言「降级为空串而非 undefined」。
+>
+> **已知限制**：① 书被移走时 `resolve_path` 返回 None → 书名降级为 key 字符串、作者「未知作者」；
+> ② 前后文取自**选区所在文本节点**，段落短时为空；跨节点选区走 `commonAncestorContainer` 兜底；
+> ③ Tauri 版**没有**设备标注导出功能（只有 Tk 侧导出页有），UI 文案已明确指向 Tk 版。
 
 #### 现状问题（具体到文件/函数）
 
