@@ -183,6 +183,10 @@ class EpubDocument:
         self.chapters: list[Chapter] = []
         self.toc: list[dict] = []
         self._by_href: dict[str, int] = {}
+        # 完整 spine 顺序（含 linear="no"）的 href 列表，长度恒等于 spine 项数。
+        # 用来把 Tauri 版写的 CFI（/6/N）换算成章节；不可用的项占位 ""，
+        # 绝不能少 append —— 少一个后面所有索引整体前移。
+        self._spine_hrefs: list[str] = []
         self._load()
 
     # ------------------------------------------------------------------
@@ -228,7 +232,14 @@ class EpubDocument:
 
             opf_xml = ET.fromstring(zf.read(opf))
             manifest: dict[str, tuple[str, str]] = {}
-            spine: list[str] = []
+            # 两个 spine 列表，职责不同，不能合并：
+            #  - spine_all：完整 spine（含 linear="no"），foliate 的口径。
+            #    CFI 的 /6/N 指的是这条列表里的第 N 项，漏掉 linear=no 会整体错位。
+            #  - spine_linear：只含 linear!=no，用来建章节。
+            #    linear="no" 是「辅助内容」（词典/索引/脚注页），
+            #    不该变成用户能翻的章节，但必须在 spine_all 里占位。
+            spine_all: list[str] = []
+            spine_linear: list[str] = []
             for el in opf_xml.iter():
                 tag = _local(el.tag)
                 if tag == "meta" and el.attrib.get("name", "").lower() in ("dc:title", "title") \
@@ -246,15 +257,34 @@ class EpubDocument:
                     if iid and href:
                         manifest[iid] = (href, el.attrib.get("media-type", ""))
                 if tag == "itemref":
+                    rid = el.attrib.get("idref", "")
+                    spine_all.append(rid)
                     if el.attrib.get("linear", "yes").lower() != "no":
-                        spine.append(el.attrib.get("idref", ""))
+                        spine_linear.append(rid)
 
             # 没有 spine 时退回 manifest 里所有 XHTML
-            if not spine:
-                spine = [i for i, (_, mt) in manifest.items()
-                         if "html" in mt or mt in ("application/xhtml+xml", "text/html")]
+            if not spine_linear:
+                fallback = [i for i, (_, mt) in manifest.items()
+                            if "html" in mt or mt in ("application/xhtml+xml", "text/html")]
+                spine_linear = fallback
+                spine_all = fallback
 
-            for iid in spine:
+            # _spine_hrefs：按完整 spine 顺序，长度恒等于 len(spine_all)。
+            # 每一项先占位再判断，缺 manifest / 不在 zip / 非 HTML 一律存 ""。
+            self._spine_hrefs = []
+            for iid in spine_all:
+                href = ""
+                item = manifest.get(iid)
+                if item:
+                    href_raw, media = item
+                    cand = self._norm_href(opf, href_raw)
+                    if cand and cand in names and (
+                            "html" in media
+                            or cand.lower().endswith((".html", ".xhtml", ".htm"))):
+                        href = cand
+                self._spine_hrefs.append(href)
+
+            for iid in spine_linear:
                 item = manifest.get(iid)
                 if not item:
                     continue
@@ -372,16 +402,15 @@ class EpubDocument:
         # 只有章节数量很多时才有「一页一句」的问题；小册子保持原始章节结构
         if len(self.chapters) < 8:
             return
-        original = len(self.chapters)
+        original_chapters = self.chapters
+        original = len(original_chapters)
         merged: list[Chapter] = []
         remap: dict[int, int] = {}
-        forward: dict[str, int] = {}
-        for i, ch in enumerate(self.chapters):
+        for i, ch in enumerate(original_chapters):
             size = sum(len(b["text"]) for b in ch.blocks)
             if merged and len(ch.blocks) <= 16 and size < 350:
                 target = merged[-1]
                 remap[i] = len(merged) - 1
-                forward[ch.href] = len(merged) - 1
                 target.blocks.append({"kind": "heading", "text": ch.title[:120]})
                 target.blocks.extend(ch.blocks)
             else:
@@ -393,9 +422,18 @@ class EpubDocument:
         for item in self.toc:
             old = int(item.get("chapter", 0))
             item["chapter"] = remap.get(old, old)
-        for href, idx in forward.items():
-            self._by_href.setdefault(href, idx)
-            self._by_href.setdefault(os.path.basename(href), idx)
+        # href → 章节下标必须跟着重排：合并后 chapters 变短，
+        # 旧的 _by_href 还指着合并前的下标 —— 越界会让 locate() 抛 IndexError，
+        # 不越界也会定位到错的章（P0-f 的 CFI→spine 映射也依赖这张表）。
+        # 被合并掉的章节指向它并入的那一章（forward 的原意），这里一并落地。
+        rebuilt: dict[str, int] = {}
+        for i, ch in enumerate(original_chapters):
+            new_idx = remap.get(i, i)
+            rebuilt[ch.href] = new_idx
+            base = os.path.basename(ch.href)
+            if base not in rebuilt:
+                rebuilt[base] = new_idx
+        self._by_href = rebuilt
 
     def chapter_index(self, href: str) -> int:
         if not href:
@@ -414,10 +452,105 @@ class EpubDocument:
         ci = self.chapter_index(href) if href not in ("", "toc") else 0
         if ci < 0 and href.startswith("kb:"):
             ci = 0
-        if ci < 0:
+        # 上界检查：href 指向的章节下标可能因为章节合并而失效，
+        # 越界会让下面 chapters[ci] 抛 IndexError（点旧书签直接崩）。
+        if ci < 0 or ci >= len(self.chapters):
             return None
         ch = self.chapters[ci]
         return ci, min(max(para, 0), max(0, len(ch.blocks) - 1)), max(char, 0)
+
+    # ------------------------------------------------------------------
+    # 跨形态定位串互通（P0-f）
+    # ------------------------------------------------------------------
+    # Tauri 版（foliate）写的是 CFI：epubcfi(/6/4!/4/2/1:0)
+    # 桌面版（epubdoc）写的是 kb: 串：kb:OEBPS/chap0001.xhtml:0:0
+    # 两边互相读不懂，本节负责把 CFI 换算成本版的章节。
+
+    _CFI_RE = re.compile(r"^epubcfi\(/6(?:\[[^\]]*\])?/(\d+)")
+
+    def locate_by_cfi(self, cfi: str) -> tuple[int, int, int] | None:
+        """CFI → 桌面版章节。只能定位到「章」，段落恒为 0；失败返回 None。
+
+        口径（与 foliate 对齐，见 foliate-js/epubcfi.js 的 fromElements）：
+        CFI 的 /6/N 里，spine 的每个 <itemref> 占 **两个** CFI 位置
+        （偶数 = itemref 本身，奇数 = 它的子节点/文本块），
+        所以第 k 个 itemref 的位置是 /6/(2k)，0 基下标 = N//2 - 1。
+        真实数据里 N 全是偶数（2/4/6/10/…），奇数指向 itemref 的文本块，
+        不是章节入口，按「定位失败」处理更保守。
+        """
+        m = self._CFI_RE.match(cfi or "")
+        if not m:
+            return None
+        n = int(m.group(1))
+        if n % 2 != 0:
+            return None
+        idx = n // 2 - 1
+        if idx < 0 or idx >= len(self._spine_hrefs):
+            return None
+        href = self._spine_hrefs[idx]
+        if not href:
+            return None                      # 指向封面/辅助页 → 定位不到正文
+        ci = self.chapter_index(href)
+        if ci < 0 or ci >= len(self.chapters):
+            return None
+        return (ci, 0, 0)
+
+    def locate_by_percent(self, percent: float) -> tuple[int, int, int] | None:
+        """百分比 → 章节（progress() 的反向映射）。按块数线性折算。"""
+        if not self.chapters:
+            return None
+        try:
+            p = float(percent)
+        except (TypeError, ValueError):
+            return None
+        if p <= 0:
+            return 0, 0, 0
+        p = min(p, 99.9)
+        total = sum(max(1, len(c.blocks)) for c in self.chapters)
+        if total <= 0:
+            return None
+        target = p / 100.0 * total
+        acc = 0
+        for ci, ch in enumerate(self.chapters):
+            n = max(1, len(ch.blocks))
+            if target < acc + n:
+                para = max(0, min(int(target - acc), max(0, len(ch.blocks) - 1)))
+                return ci, para, 0
+            acc += n
+        last = len(self.chapters) - 1
+        return last, max(0, len(self.chapters[last].blocks) - 1), 0
+
+    def locate_with_reason(self, loc: str, percent: float | None = None) -> dict:
+        """定位并说明「凭什么定位到的」，返回 {ci, para, char, reason}。
+
+        reason:
+          native  —— 本端 kb: 串直接命中
+          spine   —— Tauri 的 CFI 经 spine 映射到章（只能到章）
+          percent —— 两边都定位不到，按百分比兜底
+          none    —— 全失败（连百分比都没有）
+        """
+        out = {"ci": 0, "para": 0, "char": 0, "reason": "none"}
+        loc = loc or ""
+        if Chapter.parse_locator(loc):
+            found = self.locate(loc)
+            if found:
+                return {"ci": found[0], "para": found[1], "char": found[2],
+                        "reason": "native"}
+        found = self.locate_by_cfi(loc)
+        if found:
+            return {"ci": found[0], "para": found[1], "char": found[2],
+                    "reason": "spine"}
+        if percent is not None:
+            try:
+                pct = float(percent)
+            except (TypeError, ValueError):
+                pct = 0.0
+            if pct > 0:                      # 没有进度就不算「按百分比恢复」
+                found = self.locate_by_percent(pct)
+                if found:
+                    return {"ci": found[0], "para": found[1], "char": found[2],
+                            "reason": "percent"}
+        return out
 
     def progress(self, chapter: int, para: int = 0) -> float:
         total = sum(max(1, len(c.blocks)) for c in self.chapters)

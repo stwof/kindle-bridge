@@ -41,6 +41,35 @@ from desktop.ui.mixins.viewmix import ViewFeaturesMixin
 from desktop.ui.utils import _fmt_size
 
 
+def _is_cfi_locator(loc: str) -> bool:
+    """判断是不是 Tauri 版（foliate）写的 CFI 定位串。"""
+    return bool(loc) and loc.startswith("epubcfi(")
+
+
+def _normalize_percent(value) -> float:
+    """把历史遗留的百分比口径统一成 0~100。
+
+    Tauri 早期（2026-10）写的是 0~1 的分数（0.0238 = 2.38%），
+    Tk 与现在的 Tauri 写 0~100。判据只看数值本身：
+
+      0 < p < 1 → 遗留分数，×100
+      p >= 1   → 已经是 0~100（恰好 1.0 也算，不放大）
+      p <= 0   → 0
+
+    这个归一化放在「读取别端进度」的入口，不放进 epubdoc ——
+    epubdoc 不该知道数据的历史包袱。
+    """
+    try:
+        p = float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    if p <= 0:
+        return 0.0
+    if p < 1:
+        return p * 100.0
+    return p
+
+
 class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
                     ViewFeaturesMixin, Section):
     """阅读器页面。
@@ -85,6 +114,10 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         self._dict_popup = None
         self._sel_job = ""
         self._compact = False
+        # 跨端进度提示的去重表：按「书的 key」记，同一本书同一次进程只弹一次。
+        # 只放内存，不写 desktop-prefs.json（那是 UI 偏好），更不写 progress.json
+        # （那是同步数据，见 _opened 里的说明）。
+        self._notified_fallback: set[str] = set()
 
         body = tk.Frame(self.frame, bg=theme.BG)
         self.reader_body = body  # 外层页面背景保持全局浅色，只让卡片内部跟随主题
@@ -532,14 +565,51 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         meta = svc.book_meta(key)
         last = meta.get("last") or {}
         loc = last.get("cfi") or ""
-        found = doc.locate(loc)
-        if found:
-            self.chapter, self.para, _ = found
+        # 跨形态定位串互通（P0-f）：Tauri 版写 CFI，本版写 kb: 串，互相读不懂。
+        # 先按本端格式定位，再试 CFI→spine，最后按百分比兜底。
+        #
+        # ⚠️ 定位失败 **绝不回写** progress.json：
+        #   回写会把 CFI 覆盖成 kb: 串，破坏「不迁移存量」的原则，
+        #   也会污染局域网同步（两套串会互相覆盖）。
+        #
+        # ⚠️ locate_by_cfi 只对「两端读同一个 EPUB 文件」成立：
+        #   TXT/MOBI/PDF 两端各自转换，产物不同 → spine 结构不同 → 映射不适用。
+        is_txt = str(meta.get("ext") or "").lower() == ".txt"
+        if is_txt and _is_cfi_locator(loc):
+            # 纯文本书：Tauri 直读 TXT，本版把 TXT 转成 EPUB（spine 只有 1 项），
+            # 两边 spine 结构不同，位置映射天然不成立
+            # （与 Tauri 侧对纯文本书的提示对称）。
+            res = {"ci": 0, "para": 0, "char": 0, "reason": "none"}
         else:
-            self.chapter, self.para = 0, 0
+            res = doc.locate_with_reason(
+                loc, percent=_normalize_percent(last.get("percent")))
+        self.chapter, self.para = int(res.get("ci") or 0), int(res.get("para") or 0)
+        if _is_cfi_locator(loc):
+            self._notify_foreign_progress(key, res, is_txt=is_txt)
         self._select_cover(key)
         self._start_reading_session(key)
         self.render()
+
+    def _notify_foreign_progress(self, key: str, res: dict,
+                                 is_txt: bool = False) -> None:
+        """别端（Tauri 版）记录的进度：说清楚「定位到哪了 / 为什么没定位到」。
+
+        精度上限：CFI 只能换算到「章」，段落恒为 0（桌面版的块里没有字符偏移），
+        所以文案只能说「已定位到第 N 章」，不能写「精确恢复位置」。
+        同一本书同一次进程内只弹一次，翻页/切书反复触发会变成噪音。
+        """
+        if key in self._notified_fallback:
+            return
+        self._notified_fallback.add(key)
+        reason = res.get("reason")
+        if is_txt:
+            self.app.notify("此书的进度由 Tauri 版记录，"
+                            "但该书是纯文本，无法按位置恢复")
+        elif reason == "spine":
+            self.app.notify(f"此书的进度由 Tauri 版记录，"
+                            f"已定位到第 {int(res.get('ci') or 0) + 1} 章")
+        elif reason == "percent":
+            self.app.notify("此书的进度由 Tauri 版记录，已按大致位置恢复")
 
     # ---------------- 排版 ----------------
     def render(self) -> None:
@@ -1058,9 +1128,15 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
         if not sel or not getattr(self, "bookmarks", []):
             return
         m = self.bookmarks[self.bookmark_tree.index(sel[0])]
-        found = self.doc.locate(m.get("cfi", ""))
+        loc = m.get("cfi", "")
+        found = self.doc.locate(loc)
         if not found:
-            self.app.notify("这个书签的定位已失效", True)
+            if _is_cfi_locator(loc):
+                # Tauri 版（foliate）写的书签用的是 CFI，本版的 kb: 解析器读不了；
+                # 本版也无法把它换算成书签里的那一段（CFI 的字符偏移没有对应物）。
+                self.app.notify("此书签由 Tauri 版创建，请在 Tauri 版打开")
+            else:
+                self.app.notify("这个书签的定位已失效", True)
             return
         self.chapter, self.para, _ = found
         self.page = 0

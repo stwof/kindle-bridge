@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MutableRefObject } from "react";
 import { api, type Annotation, type Bookmark } from "../../lib/core";
-import { sectionCfi } from "../../lib/cfi";
+import { resolveKbToCfi, sectionCfi } from "../../lib/cfi";
 
 export type MarksTab = "bookmarks" | "annots" | "search";
 
@@ -130,12 +130,40 @@ export function useMarks(
 
   const jumpTo = useCallback(async (cfi: string) => {
     if (!cfi) return;
-    try {
-      await viewRef.current?.goTo(cfi);
-    } catch (e) {
-      console.warn("jump failed", e);
+    const view = viewRef.current;
+    if (!view) return;
+    if (!cfi.startsWith("kb:")) {
+      // 本端（Tauri/foliate）写的 CFI，直接跳
+      try {
+        await view.goTo(cfi);
+      } catch (e) {
+        console.warn("jump failed", e);
+        onNotice("这个书签的定位已失效");
+      }
+      return;
     }
-  }, [viewRef]);
+    // 桌面版（epubdoc/Tk）写的 kb: 串：本端读不懂，得先解析成 CFI。
+    //
+    // ⚠️ 不回写阅读进度：书签跳转 ≠ 阅读进度，
+    //    回写会把用户浏览的位置改成书签的位置。
+    // ⚠️ 精度上限：片段是段落内 24 字窗口，重复段落可能命中第一处，
+    //    所以文案只能说「定位到文中相同段落」，不能说「精确恢复」。
+    try {
+      const res = await resolveKbToCfi(view, key, cfi);
+      if (res.ok) {
+        onNotice("已定位到文中相同段落");
+        return;
+      }
+      if (res.reason === "unsupported") {
+        onNotice("此进度由桌面版记录，但该书是纯文本，无法按位置恢复");
+        return;
+      }
+      onNotice("此书签由 Tk 版创建，可能因书籍重排失效");
+    } catch (e) {
+      console.warn("jump kb locator failed", e);
+      onNotice("此书签由 Tk 版创建，可能因书籍重排失效");
+    }
+  }, [key, viewRef, onNotice]);
 
   return {
     bookmarks,

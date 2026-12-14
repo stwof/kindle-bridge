@@ -7,7 +7,7 @@ import type { RefObject, MutableRefObject } from "react";
 // 注册 <foliate-view> 自定义元素：必须先于 createElement 执行
 import "foliate-js/view.js";
 import { api, bookUrl, isModernCfi, type BookMeta } from "../../lib/core";
-import { rangeFromSnippet, sectionCfi } from "../../lib/cfi";
+import { resolveKbToCfi } from "../../lib/cfi";
 import type { Runtime } from "./types";
 import { SUPPORTED } from "./types";
 
@@ -132,54 +132,31 @@ export function useReaderRuntime(
         opts.onToc?.(view.book?.toc || []);
 
         // 旧 kb: 进度 → CFI。先按文本片段精确找，找不到再按百分比降级。
+        // （与书签跳转共用 resolveKbToCfi；这里允许「解析也失败时也降级」，
+        //  因为打开书时按百分比恢复总比停在开头好。回写进度是「打开时的迁移」，
+        //  所以这里显式回写；书签跳转那条链路不回写 —— 书签 ≠ 阅读进度。）
         let migrated: { cfi: string; kind: "exact" | "fraction"; snippet: string } | null = null;
         let migrateMs = 0;
         if (!modernCfi && oldLoc.startsWith("kb:")) {
           const ts = performance.now();
           opts.onStatus("迁移旧进度…");
           try {
-            const info = await api.resolve(key, oldLoc);
-            if (info.ok && info.href) {
-              const resolved = await view.book.resolveHref(info.href);
-              if (resolved && typeof resolved.index === "number") {
-                await view.goTo(resolved.index);
-                const doc = view.renderer.getContents()[0]?.doc;
-                const range = doc
-                  ? rangeFromSnippet(doc, info.snippet || "")
-                  : null;
-                if (range) {
-                  const cfi = view.getCFI(resolved.index, range);
-                  if (cfi) {
-                    await view.goTo(cfi);
-                    await api.saveProgress(
-                      key,
-                      cfi,
-                      Number(m.last?.percent || 0),
-                      info.chapter || m.last?.chapter || "",
-                    );
-                    migrated = { cfi, kind: "exact", snippet: info.snippet || "" };
-                  }
-                }
-              }
-            }
-            if (!migrated) {
-              // 原 href 在重排后可能已不存在：用旧百分比落到大致位置
-              const frac = Math.min(
-                0.999,
-                Math.max(0, Number(m.last?.percent || 0) / 100),
+            const percent = Number(m.last?.percent || 0);
+            const res = await resolveKbToCfi(view, key, oldLoc, {
+              fallbackFraction: Math.min(0.999, Math.max(0, percent / 100)),
+              fallbackWhenUnresolved: true,
+            });
+            if (res.ok) {
+              await api.saveProgress(
+                key,
+                res.cfi,
+                percent,
+                res.chapter || m.last?.chapter || "",
               );
-              await view.goToFraction(frac);
-              const idx = view.renderer.getContents()[0]?.index ?? 0;
-              const cfi = sectionCfi(view, idx);
-              if (cfi) {
-                await api.saveProgress(
-                  key,
-                  cfi,
-                  Number(m.last?.percent || 0),
-                  m.last?.chapter || "",
-                );
-                migrated = { cfi, kind: "fraction", snippet: "" };
-              }
+              migrated = { cfi: res.cfi, kind: "exact", snippet: res.snippet || "" };
+            } else if (res.cfi) {
+              await api.saveProgress(key, res.cfi, percent, m.last?.chapter || "");
+              migrated = { cfi: res.cfi, kind: "fraction", snippet: "" };
             }
           } catch (e) {
             console.warn("migrate old progress failed", e);

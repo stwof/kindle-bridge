@@ -13,6 +13,8 @@
 
 可选 PIN 走 ``X-PIN`` 请求头，用 hmac.compare_digest 校验。
 冲突处理：逐本按 ``at``（Unix 秒）取新，LWW；相同时间本地优先。
+跨端格式例外：本地与远端的定位串格式不同（Tauri 版的 ``epubcfi(...)`` 与
+桌面版的 ``kb:...``）时保留本地那份定位串，否则两端会互相覆盖对方的进度。
 """
 from __future__ import annotations
 
@@ -68,8 +70,30 @@ def _as_entry(value) -> dict:
     return {"percent": value, "at": 0}
 
 
+def _cfi_kind(cfi) -> str:
+    """定位串的「格式」：epubcfi(...) / kb:... / 空 / 其他。
+
+    判据只看串本身，不问「我是哪个端」—— 两端都要能认出对方的格式，
+    否则一端的写入会持续把另一端的定位串覆盖掉（P0-f）。
+    """
+    s = str(cfi or "").strip()
+    if not s:
+        return ""
+    if s.startswith("epubcfi("):
+        return "cfi"
+    if s.startswith("kb:"):
+        return "kb"
+    return "other"
+
+
 def merge_progress(local: dict | None, remote: dict | None) -> tuple[dict, int]:
-    """逐本按 at 取新；返回 (合并结果, 远端胜出条数)，不修改入参。"""
+    """逐本按 at 取新；返回 (合并结果, 远端胜出条数)，不修改入参。
+
+    跨端格式保护：本地与远端的定位串格式不同（一个 epubcfi(...)、一个 kb:...）
+    时，**保留本地的定位串**，只让 percent/chapter/at 按 LWW 取新。
+    同格式时保持原有 LWW 行为。远端只带百分比、没带定位串时，
+    本地的定位串也不会被洗掉。
+    """
     left, right = local or {}, remote or {}
     result: dict = {}
     wins = 0
@@ -84,7 +108,15 @@ def merge_progress(local: dict | None, remote: dict | None) -> tuple[dict, int]:
         lv, rv = _as_entry(left[key]), _as_entry(right[key])
         # at 相同视为本地优先：避免两台机器同一秒写入时来回抖动
         if float(rv.get("at") or 0) > float(lv.get("at") or 0):
-            result[key] = rv
+            merged = dict(rv)
+            lk, rk = _cfi_kind(lv.get("cfi")), _cfi_kind(rv.get("cfi"))
+            if lk and rk and lk != rk:
+                # 两套格式互相覆盖 = 两端互相把对方的位置弄丢
+                merged["cfi"] = lv.get("cfi")
+            elif lk and not rk:
+                # 远端没带定位串（只有百分比）→ 本地的不能被洗掉
+                merged["cfi"] = lv.get("cfi")
+            result[key] = merged
             wins += 1
         else:
             result[key] = lv
