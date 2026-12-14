@@ -79,9 +79,14 @@ def _old_exporter():
 
     a7409e1 是 F-03 实现前的最后一个提交（团队基线）；commit 之后 HEAD 会前移，
     所以固定用它而不是 HEAD，避免测试退化成「改动后跟改动后比」。
+
+    ⚠️ **绝不允许回退到 HEAD**：HEAD 就是改后的代码，回退等于「改动后 vs 改动后」
+    逐字节比较 —— 永远通过，验收 7 变成假绿守卫，比没这条测试更危险。
+    基线取不到（浅 clone --depth 1、ref 被 gc、rebase 掉该 commit）就明确 skip，
+    让「这条没跑」显式可见，而不是静默变成一条永远绿的断言。
     """
     src = None
-    for ref in ("a7409e1:kindle/exporter.py", "HEAD:kindle/exporter.py"):
+    for ref in ("a7409e1:kindle/exporter.py",):
         try:
             src = subprocess.check_output(["git", "show", ref], cwd=ROOT,
                                           stderr=subprocess.DEVNULL)
@@ -89,7 +94,8 @@ def _old_exporter():
         except subprocess.CalledProcessError:
             continue
     if src is None:
-        raise RuntimeError("找不到 F-03 实现前的 exporter.py 基线")
+        raise unittest.SkipTest(
+            "找不到 F-03 实现前的基线提交 a7409e1（浅 clone 或 ref 已 gc），无法校验验收 7")
     mod = types.ModuleType("old_exporter")
     mod.__file__ = os.path.join(ROOT, "kindle", "exporter.py")
     mod.__package__ = "kindle"
@@ -177,8 +183,15 @@ class PureFunctions(unittest.TestCase):
         self.assertEqual(json.loads(E.local_annotations_json([]))["books"], [])
 
     def test_legacy_exports_byte_identical_to_head(self):
-        """验收 7：highlights-*/vocab-*/weread/all 与改动前完全一致。"""
-        old = _old_exporter()
+        """验收 7：highlights-*/vocab-*/weread/all 与改动前完全一致。
+
+        基线取不到时**跳过**（不是失败也不是假绿）：见 _old_exporter 的注释。
+        """
+        try:
+            old = _old_exporter()
+        except unittest.SkipTest as exc:
+            self.skipTest(str(exc))
+            return
         self.assertEqual(E._now(), old._now())
         for kind in ("highlights-md", "highlights-csv", "highlights-json",
                      "weread-txt", "vocab-csv", "vocab-anki", "vocab-md", "all"):
@@ -333,6 +346,10 @@ if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     failed = len(result.failures) + len(result.errors)
-    # 与项目其它测试套件保持一致，run-regression.py 靠这行统计断言数
-    print(f"\n=== F-03 自产标注导出：{result.testsRun - failed} 通过 / {failed} 失败 ===")
+    skipped = len(result.skipped)
+    # 与项目其它测试套件保持一致，run-regression.py 靠这行统计断言数。
+    # skip（基线提交取不到）既不算通过也不算失败 → 单独标出，避免被当成绿。
+    passed = result.testsRun - failed - skipped
+    tail = f"，{skipped} 跳过" if skipped else ""
+    print(f"\n=== F-03 自产标注导出：{passed} 通过 / {failed} 失败{tail} ===")
     sys.exit(0 if result.wasSuccessful() else 1)
