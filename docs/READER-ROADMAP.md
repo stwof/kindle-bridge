@@ -575,6 +575,13 @@ for (const { range, excerpt } of matcher(doc, query)) {
 | **1** | **Tauri 写的 CFI 进度 → Tk 打开** | **静默归零**（最隐蔽的一条）：`reader.py:535` `found = doc.locate(loc)` 返 None → `reader.py:539` `self.chapter, self.para = 0, 0`，**不弹任何提示**。用户读完 30% 关掉，下次在 Tk 打开，书回到开头 —— 他不会认为这是「功能没做」，会认为**我们的软件丢了他的数据** | `epubdoc.py:409 locate()` → `Chapter.parse_locator()` 只认 `kb:` 正则（`epubdoc.py:164`），遇 CFI 返 None |
 | **2** | **Tauri 写的 CFI 书签/笔记 → Tk 点** | **报错**「这个书签的定位已失效」（`reader.py:1063`）。**显式报错、不丢数据**，用户知道出问题了 → 定级「中低」 | `reader.py:1060-1063 _goto_bookmark` → `doc.locate(cfi)` 返 None |
 | **3** | **Tk 写的 `kb:` 书签/笔记 → Tauri 点** | **点不动且无兜底**（静默）：`useMarks.ts:115 jumpTo` 只调 `view.goTo(cfi)`，不识别 `kb:` 串 → foliate `view.js:433 resolveNavigation` 抛错 → `useMarks.ts:119` 仅 `console.warn`。**注意只缺书签/笔记这一路**——Tk 写的 `kb:` 进度在 Tauri 侧**已有兜底**（`useReaderRuntime.ts:133-160` 的 `isModernCfi` → `api.resolve` 精确片段 → 失败降级百分比，已在生产跑） | `useMarks.ts:115-122` |
+| **4** | **Tk 对 **TXT 书**也写 `kb:` 串 → Tauri 侧**根本无法解析** | **2026-12-14 实测新发现（规格原漏）**：Tk 版对 TXT 书写的 `kb:OEBPS/chap0001.xhtml:0:0`，其 href 语义是 EPUB 的 XHTML 路径，**对 TXT 毫无意义** → Tauri 侧 `kb_core.py:185 _doc_for` 对非 EPUB 直接抛「旧进度迁移暂只支持 EPUB」→ `m_progress_resolve` 返回 `unsupported`。**这是「两端格式支持集不对称」导致的第三类失效**，与 CFI/`kb:` 的格式无关 | `kb_core.py:184-186` |
+
+> **⚠️ 2026-12-14 实测：`kb:` 存量 7 条实际只有 2 条可恢复**（逐条跑 `m_progress_resolve`）：
+> ✅ 可恢复 2 条（论语、红楼梦，snippet 有效）；❌ `unsupported` 3 条（**TXT 书**）；
+> ❌ `href-not-found` 2 条（杜甫诗集、唐诗三百首 —— 书已移动/重排）。
+> **故验收第 4 条不能写成「7 条均能恢复到正确章节」**，应改为「**不静默失败**」：
+> 能恢复的恢复到正确章节，不可恢复的**按原因区分提示**（格式不支持 / 书籍已重排 —— 用户能采取的行动不同）。
 
 **范围：仅 EPUB。** Tk 的 doc 是 `desktop/epubdoc.py` 的 `EpubDocument`，只解析 EPUB（`desktop/services.py:233 book_document()` → `ensure_readable()`）；**Tauri 直读 MOBI 的书在 Tk 版连书都打不开**，不构成「书签失效」场景。
 
