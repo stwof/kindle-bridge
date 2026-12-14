@@ -419,10 +419,18 @@ for (const { range, excerpt } of matcher(doc, query)) {
 #### 实现方案
 
 1. `kindle/exporter.py` 新增三个纯函数（与现有 `highlights_markdown` 同风格）：
-   - `local_annotations_md(annots_by_key, meta_by_key) -> dict[str, str]`
-   - `local_annotations_csv(annots_by_key) -> str`（UTF-8 BOM，Excel 直接打开不乱码）
-   - `local_annotations_json(annots_by_key) -> str`
+   - `local_annotations_md(groups) -> str`（单文件，非 dict[str,str] —— 2026-12-14 勘误：
+     落盘通道 `(name, bytes, mime)` 天然单文件，多文件 zip 风格不适用于「导出我的标注」）
+   - `local_annotations_csv(groups) -> str`（UTF-8 BOM，Excel 直接打开不乱码）
+   - `local_annotations_json(groups) -> str`
    内容字段：书名 / 作者 / 章节 / 原文 / 前后文 / 颜色 / 样式 / 标注时间。
+   三函数共用同一个时间格式化 helper（`at` 是 unix 秒 → 本地时区 ISO8601），保证三格式内容自洽。
+   **前后文（2026-12-14 定案：做实，不降级）**：`annotations.json` 原本只有 `text`+`cfi`，
+   但 `useHighlights.ts::captureSelection` 划词时 `range` 就在手上，取
+   `range.startContainer.textContent` 的前后各 30 字零成本。落库时扩 `pre`/`post` 两字段
+   （`add_annot` 加参，id 计算不变），导出时输出。历史记录无此字段 → 降级空串。
+   代价是 F-02 的四层传参链路要同步扩（前端 `highlight()` → `api.addAnnotation` →
+   `m_annotation_add` → `add_annot`），须重跑 F-02 的 127 条断言确认无回归。
 2. `desktop/services.py` 新增 `def export_local_annotations(fmt: str) -> tuple[str, bytes, str]`：从 `reader_mod.load_annots()` 读取，按书分组，书名从 `reader_mod.meta(path)` 取。
 3. `kb_core.py` 新增 `@method("export.annotations")`，参数 `format`（`md|csv|json`），返回 `{"ok": True, "filename": ..., "content_b64": ..., "mime": ...}`（base64，因为协议行是 JSON）。
 4. `app/src-tauri/src/lib.rs` 新增 Tauri command `save_text_file(name: String, content_b64: String) -> Result<String, String>`：弹**保存**对话框 → 用户确认后写盘 → 返回最终路径。**不新增 npm 依赖**（`@tauri-apps/plugin-dialog` 未在 `package.json` 里；走 Rust 侧已有的 `tauri_plugin_dialog` 即可，见 `lib.rs:283` 已注册插件）。
@@ -460,7 +468,9 @@ for (const { range, excerpt } of matcher(doc, query)) {
 #### 风险与边界
 
 - 旧标注无 `color`/`style` → 导出时空值降级为 `highlight` + 空色，CSV 落 `highlight` / 空字符串，不报 KeyError。
-- base64 使协议体积翻倍（大书几千条标注约几百 KB）→ JSON Lines 协议可承受，但超过 5MB 时应分片或改为先落临时文件再由 Rust 搬运。
+- base64 使协议体积翻倍（大书几千条标注约几百 KB）→ JSON Lines 协议可承受。**2026-12-14 定案：不做分片、不临时文件中转**，`export.annotations` 在 >5MB 时返回中文错误「标注过多，请分书导出」，让用户分批处理（最小改动，符合验收 8）。
+- Rust 侧 `base64` crate：`Cargo.lock` 已锁定 `base64 0.21.7`（传递依赖，本地 cargo 缓存也有），`Cargo.toml` 显式加 `base64 = "0.21"` 即可零联网构建。**禁用 0.22/0.23**（会触发 lock 更新需要联网，本机代理 SSL 拦截）。
+- **验收 7 的基线陷阱**：`make_zip()` 用 `zipfile.writestr()` 写当前时间戳 → zip 容器 sha256 每次都不同，不能逐字节比。基线 `_test/f03-export-baseline.json` 采用「zip 比内部条目内容哈希、非 zip 比整段字节」的稳定指纹，连续两次复现一致。
 - 不做：导出为 EPUB 内嵌标注、导出为 Kindle clippings 格式（那是设备侧的事，混在一起会让用户困惑）。**导出为 Markdown/CSV/JSON 三种即可**。
 
 ---
