@@ -47,7 +47,7 @@
 | F-02 | 视觉高亮体系（划词即显色 + 5 样式 × 6 色 + 跨页连续 + 持久化） | 标注 | **P0** | 5–8 | ⚠️ 部分（Tk 只有纯文本标注） | F-00 |
 | F-03 | 自产标注导出（Markdown / CSV / JSON） | 标注 | **P0** | 3–4 | ✅ **已完成**（2026-12-14，`exporter.py` 三纯函数 + 四层链路 + Rust 保存对话框） | F-02 数据模型 |
 | F-04 | 阅读器内朗读（句级跟随高亮 + 自动续读 + 降级链） | 排版 | **P0** | 5–7 | ✅ `reader.py:1005 speak_page()` | F-02 高亮渲染层 + **sidecar 线程池（硬前置）** |
-| P0-f | **跨形态定位串互通缺口**（Tk 侧文本反查兼容读 CFI + 双向提示 + Tauri 侧 `kb:` 兜底） | 治理 | **P0** | 1–1.5 | ⚠️ 部分（Tk 侧需四处小改） | 无（与 F-01 解耦） |
+| P0-f | **跨形态定位串互通缺口**（Tk 侧 CFI→spine 映射兼容读 CFI + 双向提示 + Tauri 侧 `kb:` 兜底） | 治理 | **P0** | 1–1.5 | ✅ 已完成（2026-12-14，CFI→spine 映射 + percent 两级兜底 + 双向提示 + lansync 异格式保护；44+19 测试通过） | 无（与 F-01 解耦） |
 | F-21 | 跨端定位串**收敛治理**（把 P0-f 的散落兜底抽成统一 `useLocator` + `locator.resolve`） | 治理 | P1 | 2–3 | ⚠️ 部分 | P0-f（兜底已就位，本项做收敛） |
 | F-05 | 沉浸/专注模式 + 迷你进度条 | 体验 | P1 | 1–2 | ✅ `viewmix.py:23 toggle_immersive`、`reader.py:309 mini_map` | 无 |
 | F-06 | 划词浮动工具条（查词/高亮/朗读/复制 就地唤起） | 体验 | P1 | 2–3 | ❌ | F-02 |
@@ -992,11 +992,11 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 2. **后端四件套边际成本 ≈ 0.3–0.5 人日/方法**（kb_core `@method` + services 封装 + core.ts 封装 + Rust METHODS 白名单）。
 3. **前端一个 hook ≈ 1–1.5 人日**（参照 `useMarks.ts` 133 行 / `useDict.ts` 64 行的实际体量，含联调）。
 4. **前端一个面板组件 ≈ 1–1.5 人日 + CSS 0.3 人日**（参照 `ReaderSettings.tsx` 182 行 / `DictCard.tsx` 45 行；`pages.css` 现 829 行）。
-5. **不含 Tk 版同步改造**。P0-f 若启动，含 Tk 侧四处小改（`reader.py:1060 _goto_bookmark` 支持用 excerpt 反查 CFI 书签，约 0.3 人日）；F-02 若要同步做 Tk 版高亮，另加约 1 人日（tk.Text tag 实现，只能近似，见 F-02 风险边界）。
+5. **不含 Tk 版同步改造**。P0-f 若启动，含 Tk 侧四处小改（`epubdoc.py` 暴露 spine + `locate_by_cfi()`、`locate()` 两级回落、`reader.py` 双向提示与文案）；**注意：原表述「用 excerpt 反查 CFI 书签」的方案已被实测推翻**（excerpt 是全书开头 60 字，与位置无关），实际采用 CFI → spine → href → 章节的精确映射，约 0.3 人日；F-02 若要同步做 Tk 版高亮，另加约 1 人日（tk.Text tag 实现，只能近似，见 F-02 风险边界）。
 6. **不含 foliate-js 版本升级带来的适配成本**（F-01/F-02 依赖 `view.search` / `addAnnotation` / `draw-annotation` 三个 API，升级时需回归这两项）。
 7. 依据仓库近期吞吐校准：2026-11 至今 37 个提交，覆盖 Tauri 三批结构优化 + 视口自适应 + MOBI 直读 + 结构化重排，约 15 个工作日 → 单人速率约 2.5–3 功能点/两周，与本表 P0 合计 **17.5–25.5 人日**（3–4 + 5–8 + 3–4 + 5–7 + 1–1.5）、批次 1 = 1a（5–8）+ 1b（9–14，含 F-05）= **12–19 人日 / 4–6 周**（团长已拍板 F-03 留在 1b）、3 批次约 10–13 周的排期相容。
 8. **F-01 改为 foliate 前端方案后工作量从 4–6 降到 3–4 人日**：省掉了 `booksearch.py` 的 4 层后端接线（`@method` + services + core.ts + Rust 白名单）与 sidecar 线程池改造；代价是「全书搜索索引不缓存」，同一本书重复搜索要重扫——**但这是可接受的**（foliate 方案省下的后端接线成本更高，且大书已有局部搜索兜底）。
-8. **P0-f 的成本之所以只有 1–1.5 人日，是因为三处关键逻辑都已存在**：`m_progress_resolve`（`kb_core.py:227`）已实现 `kb:` → `{href, chapter, snippet}`；`useReaderRuntime.ts:137-188` 已实现「`kb:` → 片段 → CFI → 失败降级 `goToFraction`」（Tauri 侧几乎不计成本，抽公共函数给 `jumpTo` 复用即可）；`epubdoc.py:430 search()` 已实现块内匹配（供 Tk 侧用 `excerpt`/text 反查，精度接近 exact）。**本项是抽取与接线，不是新写。**
+8. **P0-f 的成本之所以只有 1–1.5 人日，是因为三处关键逻辑都已存在**：`m_progress_resolve`（`kb_core.py:227`）已实现 `kb:` → `{href, chapter, snippet}`；`useReaderRuntime.ts:137-188` 已实现「`kb:` → 片段 → CFI → 失败降级 `goToFraction`」（Tauri 侧几乎不计成本，抽公共函数给 `jumpTo` 复用即可）；`epubdoc.py` 已解析 spine（`spine.append(idref)`）并保存 `_by_href`（供 Tk 侧做 CFI → spine → href → 章节的精确映射）。**本项是抽取与接线，不是新写。**（⚠️ 原表述「用 `excerpt`/text 反查，精度接近 exact」已随方案更正作废——见 P0-f 章节实测证据。）
 
 
 ---
