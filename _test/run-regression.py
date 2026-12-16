@@ -94,6 +94,11 @@ PY_TESTS = [
     ("阅读器后端", ["test-reader.py"]),
     # F-03 自产标注导出：三格式 / BOM / 两端一致 / 不改旧导出分支
     ("自产标注导出", ["f03-verify.py"]),
+    # P0-f 跨形态定位串互通：CFI→spine 映射 / percent 口径 / lansync 异格式保护
+    ("P0-f定位互通", ["test-p0f.py"]),
+    # P0-f 界面层：toast 噪声 / 书签文案 / 章节落地
+    # ⚠️ 必须用项目虚拟环境（系统 Python 没装 ttkbootstrap）→ 见下方 py_for()
+    ("P0-f界面层", ["test-p0f-ui.py"]),
     ("阅读器增强(搜索/书签)", ["test-search-bookmarks.py"]),
     ("桌面版(内核/界面)", ["test-desktop.py"]),
     ("UI组件库", ["test-components.py"]),
@@ -146,7 +151,22 @@ NODE_TESTS = [
     ("高亮(浏览器实测)", ["f02-verify.mjs", "--quick"], 300),
     # 高亮 500+ 压测：单独一项，串在高亮后面（不可并行，见上方注释）。
     ("高亮500+压测", ["f02-stress.mjs", "--quick"], 300),
+    # P0-f 跨形态定位串：Tauri 侧 kb: 书签跳转（真实 Edge + CDP）
+    ("P0-f书签(浏览器实测)", ["p0f-verify.mjs"], 300),
 ]
+
+
+# 界面层套件需要 ttkbootstrap（系统 Python 没装）——
+# 必须用项目虚拟环境的解释器，否则整套回归会在模拟上报错。
+VENV_PY = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
+VENV_LABELS = {"P0-f界面层"}
+
+
+def py_for(label: str) -> str:
+    """选解释器：需要 ttkbootstrap 的套件用虚拟环境。"""
+    if label in VENV_LABELS and os.path.exists(VENV_PY):
+        return VENV_PY
+    return sys.executable
 
 
 def main() -> int:
@@ -168,7 +188,7 @@ def main() -> int:
     for label, argv in PY_TESTS:
         if not want(label):
             continue
-        r = run(label, [py, os.path.join(HERE, argv[0])])
+        r = run(label, [py_for(label), os.path.join(HERE, argv[0])])
         results.append(r)
         print("  " + fmt(r))
 
