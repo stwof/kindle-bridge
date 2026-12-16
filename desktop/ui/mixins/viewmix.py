@@ -10,6 +10,7 @@ import json
 import time
 import tkinter as tk
 
+from desktop import logs
 from desktop import services as svc
 from desktop import theme
 
