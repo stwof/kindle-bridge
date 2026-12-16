@@ -330,11 +330,26 @@ def main():
         chk(not reader.left_panel.winfo_ismapped(), "沉浸模式隐藏左侧书架")
         chk(not reader.right_panel.winfo_ismapped(), "沉浸模式隐藏右侧面板")
         chk(not app.sidebar.winfo_ismapped(), "沉浸模式隐藏全局侧栏")
-        reader.toggle_immersive()
+        # F-05 验收：沉浸态底部进度条（迷你地图）仍可见，不能连同正文工具一起被收走
+        chk(reader.mini_map.winfo_ismapped() == 1, "沉浸模式底部进度条仍可见")
+        # F-05 验收：Esc 在沉浸态退出（on_key 只读 keysym/state，用轻量对象模拟事件）
+        class _Ev:
+            keysym = "Escape"
+            state = 0
+        chk(reader.on_key(_Ev()) == "break", "沉浸态 Esc 被消费")
         app.update()
-        chk(not reader._immersive, "可退出沉浸模式")
+        chk(not reader._immersive, "Esc 退出沉浸模式")
         chk(reader.left_panel.winfo_ismapped(), "退出沉浸恢复左侧书架")
         chk(app.sidebar.winfo_ismapped(), "退出沉浸恢复全局侧栏")
+        # F-05 验收：F11 进入沉浸
+        class _F11:
+            keysym = "F11"
+            state = 0
+        chk(reader.on_key(_F11()) == "break", "F11 被消费")
+        app.update()
+        chk(reader._immersive, "F11 进入沉浸模式")
+        reader.toggle_immersive()  # 复位，避免影响后续用例
+        app.update()
 
         reader.layout_var.set("dual")
         reader._layout_changed()
