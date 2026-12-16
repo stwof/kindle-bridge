@@ -178,7 +178,12 @@ export async function resolveKbToCfi(
       };
     }
   }
-  // 片段没找到（书被重排 / 文字改过）→ 降级到该 section 的起点
+  // 片段没找到（书被重排 / 文字改过）→ 降级到该 section 的起点。
+  //
+  // ⚠️ 降级比例用「该 section 的序号 / 总节数」，**不用整书百分比**：
+  //    书签/进度指的是某一章，跳整书百分比会落到完全无关的位置，
+  //    比「停在章首」更糟。打开书那条链路另有全书百分比可用
+  //    （调用方显式传 fallbackFraction）。
   const sections = view.book?.sections?.length || 0;
   const frac = opts.fallbackFraction ?? (sections ? index / sections : 0);
   await view.goToFraction(Math.min(0.999, Math.max(0, frac)));

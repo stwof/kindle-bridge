@@ -610,6 +610,10 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
                             f"已定位到第 {int(res.get('ci') or 0) + 1} 章")
         elif reason == "percent":
             self.app.notify("此书的进度由 Tauri 版记录，已按大致位置恢复")
+        elif reason == "none":
+            # 定位不到、也没有百分比可兜底 → 只能落在开头。
+            # 必须说清楚：这是「静默归零」的反面 —— 用户得知道进度没恢复上。
+            self.app.notify("此书的进度由 Tauri 版记录，但无法定位到对应位置")
 
     # ---------------- 排版 ----------------
     def render(self) -> None:
