@@ -4,6 +4,7 @@ import Library from "./pages/Library";
 import LastRead from "./pages/LastRead";
 import Reader from "./pages/Reader";
 import { Dashboard, Freebooks, Guide, Notes, Vocab } from "./pages/Panels";
+import Stats from "./pages/Stats";
 import { Convert, Deliver, Export, Voice } from "./pages/Tools";
 import "./styles/tokens.css";
 import "./styles/base.css";
@@ -21,6 +22,7 @@ const NAV_GROUPS = [
       { name: "library", label: "书架", href: "#/" },
       { name: "read", label: "阅读", href: "#/read" },
       { name: "dashboard", label: "概览", href: "#/dashboard" },
+      { name: "stats", label: "统计", href: "#/stats" },
     ],
   },
   {
@@ -51,6 +53,7 @@ const NAV_GROUPS = [
 // 路由 → 页面组件；#/read/<key> 特判为阅读页
 const ROUTES: Record<string, ComponentType> = {
   dashboard: Dashboard,
+  stats: Stats,
   read: LastRead,
   notes: Notes,
   vocab: Vocab,

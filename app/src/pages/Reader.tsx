@@ -21,6 +21,9 @@ import { useFootnotes } from "./reader/useFootnotes";
 import FootnoteOverlay from "./reader/FootnoteOverlay";
 import { useImageZoom } from "./reader/useImageZoom";
 import ImageZoomOverlay from "./reader/ImageZoomOverlay";
+import { useReadHistory } from "./reader/useReadHistory";
+import HistoryPanel from "./reader/HistoryPanel";
+import { useReadingStats } from "./reader/useReadingStats";
 
 type BookRef = { key: string; title: string };
 
@@ -93,9 +96,15 @@ export default function Reader({ book }: { book: BookRef }) {
   const [savedAt, setSavedAt] = useState("");
   const [tab, setTab] = useState<MarksTab>("all");
   const [marksMsg, setMarksMsg] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(true);
+  const [currentCfi, setCurrentCfi] = useState("");
 
   const dict = useDict(viewRef, setMarksMsg);
   const toolbar = useSelectionToolbar(hostRef, viewRef, setMarksMsg);
+  const readHistory = useReadHistory(book.key, viewRef, setMarksMsg);
+  // 测试可用 ?statsTick=500 压缩心跳间隔，生产默认 30s
+  const statsTick = Number(new URLSearchParams(location.search).get("statsTick")) || 30000;
+  const readingStats = useReadingStats(book.key, statsTick);
   const imageZoom = useImageZoom();
   const search = useSearch(viewRef, setMarksMsg);
   const pager = usePageTurn(viewRef);
@@ -171,7 +180,16 @@ export default function Reader({ book }: { book: BookRef }) {
     onMeta: setMeta,
     onPercent: setPercent,
     onSaved: setSavedAt,
-    onRuntime: setRt,
+    onRuntime: (r) => {
+      setRt(r);
+      setCurrentCfi(r.startCfi || "");
+    },
+    onCurrent: setCurrentCfi,
+    onMoved: (cfi, percent, chapter) => {
+      setCurrentCfi(cfi);
+      readingStats.onMoved(cfi);
+      void readHistory.record(cfi, percent, chapter);
+    },
     onDoc: (doc) => {
       dict.onDocReady(doc);
       pager.onDocReady(doc);
@@ -338,6 +356,17 @@ export default function Reader({ book }: { book: BookRef }) {
             )}
           </div>
         )}
+
+        <HistoryPanel
+          open={historyOpen}
+          onToggle={() => setHistoryOpen(!historyOpen)}
+          history={readHistory.history}
+          pin={readHistory.pin}
+          pins={readHistory.pins}
+          currentCfi={currentCfi}
+          onTogglePin={() => { void readHistory.togglePin(); }}
+          onJump={(item) => { void readHistory.jumpTo(item); }}
+        />
 
         <div className="marks">
           <div className="marks-actions">

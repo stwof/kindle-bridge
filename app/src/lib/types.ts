@@ -3,6 +3,30 @@
 
 export type BookProgress = { percent: number; chapter: string; at: number };
 
+/** F-08：单条阅读位置（最近位置 / 固定页共用）。 */
+export type LocatorItem = {
+  cfi: string;
+  percent: number;
+  chapter: string;
+  at: number;
+  label?: string;
+  /** 跨书固定页列表才有 key / title */
+  key?: string;
+  title?: string;
+};
+
+export type HistoryState = { history: LocatorItem[]; pin: LocatorItem | null };
+
+/** F-12：阅读统计口径与 Tk reading-stats.json 一致（秒 / 翻页数 / 有效会话数）。 */
+export type StatsCounts = { seconds: number; pages: number; sessions: number };
+export type StatsDay = StatsCounts & { day: string };
+export type StatsBook = StatsCounts & { key: string; title: string; at: number };
+export type StatsOverview = {
+  total: StatsCounts;
+  daily: StatsDay[];
+  books: StatsBook[];
+};
+
 export type Book = {
   key: string;
   title: string;

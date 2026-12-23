@@ -49,6 +49,8 @@ _COVERS_CACHE = os.path.join(_DATA, "tools", "cache", "reader", "covers")
 _MAX_TEXT_BYTES = 4 * 1024 * 1024        # TXT 单本上限
 _CHUNK_PARAS = 260                        # TXT 每章多少段（切太碎目录会很长）
 _KEY_RE = re.compile(r"^[0-9a-f]{16}$")
+HISTORY_LIMIT = 20                        # F-08：单本最近位置最多保留条数
+_DAILY_KEY = "_daily"                     # F-12：reading-stats.json 的全局每日趋势保留键
 
 _lock = threading.Lock()
 _INDEX: dict[str, str] = {}               # key -> 绝对路径（见 resolve_path）
@@ -675,6 +677,88 @@ def save_progress(key: str, percent: float = 0, cfi: str = "", chapter: str = ""
     return {"ok": True, "last": data[key]}
 
 
+def load_history(key: str) -> dict:
+    """F-08：取某本书的最近位置列表与固定页（均存在 progress.json 的该书记录下）。"""
+    rec = load_progress().get(key) or {}
+    hist = [dict(h) for h in (rec.get("history") or []) if isinstance(h, dict)]
+    pin = dict(rec.get("pin") or {})
+    return {"history": hist, "pin": pin or None}
+
+
+def add_history(key: str, cfi: str, percent: float = 0, chapter: str = "") -> dict:
+    """F-08：记一条阅读位置；按 cfi 去重、时间倒序、最多 HISTORY_LIMIT 条。
+
+    与 save_progress 共用 progress.json 的同一条记录，不另开文件；
+    save_progress 的 cur.update() 只改四个旧字段，不会抹掉 history/pin。
+    """
+    if not _KEY_RE.match(key or "") or not cfi:
+        return {"ok": False, "error": "无效的书目标识或定位串"}
+    with _lock:
+        data = _read_json(PROGRESS_PATH)
+        cur = data.get(key) or {}
+        hist = [h for h in (cur.get("history") or [])
+                if isinstance(h, dict) and h.get("cfi") != cfi]
+        hist.insert(0, {
+            "cfi": cfi,
+            "percent": round(float(percent or 0), 4),
+            "chapter": chapter or "",
+            "at": int(time.time()),
+        })
+        cur["history"] = hist[:HISTORY_LIMIT]
+        data[key] = cur
+        if not _write_json(PROGRESS_PATH, data):
+            return {"ok": False, "error": "写不进书架目录，检查磁盘权限"}
+    return {"ok": True, "history": cur["history"]}
+
+
+def set_pin(key: str, cfi: str, percent: float = 0, chapter: str = "",
+            label: str = "") -> dict:
+    """F-08：把当前页固定住；pin 跟着书走，切书后再回来仍在。"""
+    if not _KEY_RE.match(key or "") or not cfi:
+        return {"ok": False, "error": "无效的书目标识或定位串"}
+    with _lock:
+        data = _read_json(PROGRESS_PATH)
+        cur = data.get(key) or {}
+        pin = {
+            "cfi": cfi,
+            "percent": round(float(percent or 0), 4),
+            "chapter": chapter or "",
+            "label": label or "",
+            "at": int(time.time()),
+        }
+        cur["pin"] = pin
+        data[key] = cur
+        if not _write_json(PROGRESS_PATH, data):
+            return {"ok": False, "error": "写不进书架目录，检查磁盘权限"}
+    return {"ok": True, "pin": pin}
+
+
+def clear_pin(key: str) -> dict:
+    if not _KEY_RE.match(key or ""):
+        return {"ok": False, "error": "无效的书目标识"}
+    with _lock:
+        data = _read_json(PROGRESS_PATH)
+        cur = data.get(key) or {}
+        cur.pop("pin", None)
+        data[key] = cur
+        if not _write_json(PROGRESS_PATH, data):
+            return {"ok": False, "error": "写不进书架目录，检查磁盘权限"}
+    return {"ok": True}
+
+
+def pins_overview() -> list[dict]:
+    """F-08：跨书固定页列表（按固定时间倒序），供切书后仍可跳转。"""
+    out = []
+    for key, rec in load_progress().items():
+        pin = (rec or {}).get("pin")
+        if not isinstance(pin, dict) or not pin.get("cfi"):
+            continue
+        item = dict(pin)
+        item["key"] = key
+        out.append(item)
+    return sorted(out, key=lambda x: float(x.get("at") or 0), reverse=True)
+
+
 def stats_of(key: str) -> dict:
     """单本书的累计阅读统计（时长秒 / 翻页数 / 会话数）。"""
     if not (key or "").strip():
@@ -682,30 +766,92 @@ def stats_of(key: str) -> dict:
     return dict(_read_json(STATS_PATH).get(key) or {})
 
 
-def add_reading_time(key: str, seconds: float, pages: int = 0) -> dict:
+def add_reading_time(key: str, seconds: float, pages: int = 0,
+                     count_session: bool = True,
+                     session_seconds: float = None) -> dict:
     """累加阅读时长与翻页数；纯本地 JSON，和进度文件同一目录。
 
     统计只写固定的 STATS_PATH，key 仅作字典键，不做路径拼接，
     因此不套用书目标识的严格校验（测试/外部调用可用任意非空 key）。
+
+    F-12：同时往保留键 `_daily` 记全局每日趋势。Tauri 侧每 30s 心跳上报增量时
+    传 count_session=False，切书结算时把本次会话总秒数放 session_seconds ——
+    这样「≥30s 才计一次有效会话」的口径与 Tk 完全一致，且不会被心跳重复计数。
     """
     if not (key or "").strip():
         return {"ok": False, "error": "无效的书目标识"}
     seconds = max(0.0, float(seconds or 0))
     pages = max(0, int(pages or 0))
-    if seconds < 1 and pages <= 0:
+    if seconds < 1 and pages <= 0 and count_session:
         return {"ok": True, "skipped": True}
+    eff_session = seconds if session_seconds is None else max(0.0, float(session_seconds))
+    valid = bool(count_session and eff_session >= 30)  # 与 Tk 一致：≥30s 才算一次有效会话
+    now = int(time.time())
+    today = time.strftime("%Y-%m-%d", time.localtime(now))
     with _lock:
         data = _read_json(STATS_PATH)
         cur = data.get(key) or {"seconds": 0.0, "pages": 0, "sessions": 0}
         cur["seconds"] = round(float(cur.get("seconds") or 0) + seconds, 1)
         cur["pages"] = int(cur.get("pages") or 0) + pages
-        if seconds >= 30:  # 只有有效阅读才计一次会话，避免点开即退
+        if valid:
             cur["sessions"] = int(cur.get("sessions") or 0) + 1
-        cur["at"] = int(time.time())
+        cur["at"] = now
         data[key] = cur
+        daily = data.get(_DAILY_KEY) or {}
+        dcur = daily.get(today) or {"seconds": 0.0, "pages": 0, "sessions": 0}
+        dcur["seconds"] = round(float(dcur.get("seconds") or 0) + seconds, 1)
+        dcur["pages"] = int(dcur.get("pages") or 0) + pages
+        if valid:
+            dcur["sessions"] = int(dcur.get("sessions") or 0) + 1
+        dcur["at"] = now
+        daily[today] = dcur
+        data[_DAILY_KEY] = daily
         if not _write_json(STATS_PATH, data):
             return {"ok": False, "error": "写不进书架目录，检查磁盘权限"}
-    return {"ok": True, "stats": cur}
+    return {"ok": True, "stats": cur, "daily": dcur}
+
+
+def stats_overview(days: int = 14, title_of=None) -> dict:
+    """F-12：总时长/页数/会话 + 每日趋势 + 按本统计。"""
+    data = _read_json(STATS_PATH)
+    total = {"seconds": 0.0, "pages": 0, "sessions": 0}
+    books = []
+    for key, rec in data.items():
+        if not isinstance(rec, dict) or key == _DAILY_KEY:
+            continue
+        secs = round(float(rec.get("seconds") or 0), 1)
+        pgs = int(rec.get("pages") or 0)
+        sess = int(rec.get("sessions") or 0)
+        total["seconds"] = round(total["seconds"] + secs, 1)
+        total["pages"] += pgs
+        total["sessions"] += sess
+        item = {
+            "key": key,
+            "seconds": secs,
+            "pages": pgs,
+            "sessions": sess,
+            "at": int(rec.get("at") or 0),
+            "title": (title_of(key) if title_of else "") or "",
+        }
+        books.append(item)
+    books.sort(key=lambda x: x["at"], reverse=True)
+
+    n = max(1, min(90, int(days or 14)))
+    today = time.localtime()
+    date_keys = [time.strftime("%Y-%m-%d", time.localtime(
+        time.mktime((today.tm_year, today.tm_mon, today.tm_mday,
+                     0, 0, 0, 0, 0, -1)) - i * 86400)) for i in range(n - 1, -1, -1)]
+    daily = data.get(_DAILY_KEY) or {}
+    trend = []
+    for day in date_keys:
+        d = daily.get(day) or {}
+        trend.append({
+            "day": day,
+            "seconds": round(float(d.get("seconds") or 0), 1),
+            "pages": int(d.get("pages") or 0),
+            "sessions": int(d.get("sessions") or 0),
+        })
+    return {"total": total, "daily": trend, "books": books}
 
 
 def load_annots() -> dict:

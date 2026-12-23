@@ -79,6 +79,9 @@ if _bookmark_override:
 _annot_override = os.environ.get("KB_ANNOT_FILE")
 if _annot_override:
     svc.reader_mod.ANNOT_PATH = _annot_override
+_stats_override = os.environ.get("KB_STATS_FILE")
+if _stats_override:
+    svc.reader_mod.STATS_PATH = _stats_override
 
 VERSION = "0.2.0"
 
@@ -171,6 +174,86 @@ def m_progress_set(params: dict) -> dict:
         raise ValueError("缺少 key 或 cfi")
     svc.save_progress(key, percent, cfi, chapter)
     return {"ok": True}
+
+
+def _book_titles() -> dict[str, str]:
+    return {b.get("key"): b.get("title") or "" for b in svc.shelf()}
+
+
+@method("progress.historyGet")
+def m_progress_history_get(params: dict) -> dict:
+    """F-08：取某书最近位置列表与固定页。"""
+    key = str(params.get("key") or "")
+    return svc.reader_mod.load_history(key)
+
+
+@method("progress.historyAdd")
+def m_progress_history_add(params: dict) -> dict:
+    """F-08：记一条阅读位置（按 cfi 去重，时间倒序，最多 20 条）。"""
+    key = str(params.get("key") or "")
+    cfi = str(params.get("cfi") or "")
+    percent = float(params.get("percent") or 0)
+    chapter = str(params.get("chapter") or "")
+    return svc.reader_mod.add_history(key, cfi, percent, chapter)
+
+
+@method("progress.pinSet")
+def m_progress_pin_set(params: dict) -> dict:
+    """F-08：固定当前页；pin 存在 progress.json 对应书下，切书后仍可跳转。"""
+    key = str(params.get("key") or "")
+    cfi = str(params.get("cfi") or "")
+    percent = float(params.get("percent") or 0)
+    chapter = str(params.get("chapter") or "")
+    label = str(params.get("label") or "")
+    return svc.reader_mod.set_pin(key, cfi, percent, chapter, label)
+
+
+@method("progress.pinClear")
+def m_progress_pin_clear(params: dict) -> dict:
+    key = str(params.get("key") or "")
+    return svc.reader_mod.clear_pin(key)
+
+
+@method("progress.pins")
+def m_progress_pins(params: dict) -> list[dict]:
+    """F-08：跨书固定页列表，补书名供「最近位置」面板展示。"""
+    titles = _book_titles()
+    out = []
+    for pin in svc.reader_mod.pins_overview():
+        item = dict(pin)
+        item["title"] = titles.get(item.get("key"), "")
+        out.append(item)
+    return out
+
+
+@method("stats.add")
+def m_stats_add(params: dict) -> dict:
+    """F-12：累加阅读时长/页数；心跳与结算共用，会话判定见 kindle/reader.py。"""
+    key = str(params.get("key") or "")
+    seconds = float(params.get("seconds") or 0)
+    pages = int(params.get("pages") or 0)
+    count_session = bool(params.get("countSession", True))
+    session_seconds = params.get("sessionSeconds")
+    return svc.reader_mod.add_reading_time(
+        key, seconds, pages,
+        count_session=count_session,
+        session_seconds=None if session_seconds is None else float(session_seconds),
+    )
+
+
+@method("stats.get")
+def m_stats_get(params: dict) -> dict:
+    return svc.reader_mod.stats_of(str(params.get("key") or ""))
+
+
+@method("stats.overview")
+def m_stats_overview(params: dict) -> dict:
+    """F-12：总时长/页数/会话 + 每日趋势 + 按本统计。"""
+    titles = _book_titles()
+    return svc.reader_mod.stats_overview(
+        days=int(params.get("days") or 14),
+        title_of=lambda k: titles.get(k, ""),
+    )
 
 
 _DOC_CACHE: dict[str, tuple[float, object]] = {}

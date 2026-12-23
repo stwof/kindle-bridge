@@ -8,6 +8,7 @@ import type { RefObject, MutableRefObject } from "react";
 import "foliate-js/view.js";
 import { api, bookUrl, isModernCfi, type BookMeta } from "../../lib/core";
 import { resolveKbToCfi } from "../../lib/cfi";
+import { takeJump } from "../../lib/jump";
 import type { Runtime } from "./types";
 import { SUPPORTED } from "./types";
 
@@ -30,6 +31,10 @@ export function useReaderRuntime(
     onDoc: (doc?: Document) => void;
     onToc?: (toc: any[]) => void;
     onStylesReady?: () => void;
+    /** F-08：进度保存成功后通知历史记录层 */
+    onMoved?: (cfi: string, percent: number, chapter: string) => void;
+    /** F-08：打开书/定位后同步当前 CFI（供固定页按钮判断状态，不写盘） */
+    onCurrent?: (cfi: string) => void;
   },
 ) {
   // opts 各成员都来自 setState 包装或稳定 useCallback，这里只在 key 变化时重跑
@@ -127,6 +132,7 @@ export function useReaderRuntime(
           }
         }
         const tInit = performance.now();
+        opts.onCurrent?.(typeof view.lastLocation?.cfi === "string" ? view.lastLocation.cfi : "");
         onDoc(view.renderer.getContents?.()[0]?.doc);
         // 目录交给上层（重排后的诗词书会有「卷 → 诗」两级结构）
         opts.onToc?.(view.book?.toc || []);
@@ -174,6 +180,19 @@ export function useReaderRuntime(
           console.warn("apply reader styles failed", e);
         }
 
+        // F-08：跨书固定页/历史跳转在书就绪后一次性消费；
+        // 放在进度恢复之后，避免被旧进度覆盖。
+        const jumpCfi = takeJump(key);
+        if (jumpCfi) {
+          try {
+            await view.goTo(jumpCfi);
+            (window as any).__kbJumpCfi = jumpCfi;
+          } catch (e) {
+            console.warn("pending jump failed", e);
+            opts.onStatus("固定页定位已失效，已恢复上次进度");
+          }
+        }
+
         const runtime: Runtime = {
           sections: view.book.sections.length,
           pages: view.renderer.pages,
@@ -202,21 +221,19 @@ export function useReaderRuntime(
           if (contents?.doc) onDoc(contents.doc);
           const d = e.detail || {};
           const cfi = String(d.cfi || "");
+          opts.onCurrent?.(cfi);
           if (!cfi) return;
           const frac = Number(d.fraction || 0);
           opts.onPercent(Math.round(frac * 1000) / 10);
           opts.onStatus(`已读 ${(frac * 100).toFixed(1)}%`);
           window.clearTimeout(saveTimer);
           saveTimer = window.setTimeout(async () => {
+            const chapter = `第 ${(d.index ?? 0) + 1} 节`;
             try {
-              await api.saveProgress(
-                key,
-                cfi,
-                frac * 100,
-                `第 ${(d.index ?? 0) + 1} 节`,
-              );
+              await api.saveProgress(key, cfi, frac * 100, chapter);
               opts.onSaved(new Date().toLocaleTimeString());
               (window as any).__savedCfi = cfi;
+              opts.onMoved?.(cfi, frac * 100, chapter);
             } catch (err) {
               console.warn("save progress failed", err);
             }

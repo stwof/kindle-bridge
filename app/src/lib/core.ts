@@ -17,11 +17,14 @@ import type {
   FreeState,
   HighlightGroup,
   InboxItem,
+  HistoryState,
   KbProgress,
+  LocatorItem,
   MigrateResult,
   MigrateStatus,
   Overview,
   ResolveInfo,
+  StatsOverview,
   TtsSynth,
   TtsVoice,
 } from "./types";
@@ -80,6 +83,32 @@ export const api = {
   kbList: () => coreCall<KbProgress[]>("progress.kbList"),
   resolve: (key: string, loc: string) =>
     coreCall<ResolveInfo>("progress.resolve", { key, loc }),
+  /** F-08：最近位置 + 固定页 */
+  historyGet: (key: string) =>
+    coreCall<HistoryState>("progress.historyGet", { key }),
+  historyAdd: (key: string, cfi: string, percent: number, chapter: string) =>
+    coreCall<{ ok: boolean; history?: LocatorItem[] }>("progress.historyAdd", {
+      key, cfi, percent, chapter,
+    }),
+  pinSet: (key: string, cfi: string, percent: number, chapter: string, label = "") =>
+    coreCall<{ ok: boolean; pin?: LocatorItem }>("progress.pinSet", {
+      key, cfi, percent, chapter, label,
+    }),
+  pinClear: (key: string) =>
+    coreCall<{ ok: boolean }>("progress.pinClear", { key }),
+  pins: () => coreCall<LocatorItem[]>("progress.pins"),
+  /** F-12：阅读统计采集与面板 */
+  statsAdd: (p: {
+    key: string;
+    seconds: number;
+    pages?: number;
+    countSession?: boolean;
+    sessionSeconds?: number;
+  }) => coreCall<{ ok: boolean; skipped?: boolean }>("stats.add", p),
+  statsGet: (key: string) =>
+    coreCall<{ seconds?: number; pages?: number; sessions?: number }>("stats.get", { key }),
+  statsOverview: (days = 14) =>
+    coreCall<StatsOverview>("stats.overview", { days }),
   ensure: (key: string) => rustCall<EnsureResult>("ensure_book", { key }),
   bookmarks: (key: string) => coreCall<Bookmark[]>("bookmark.list", { key }),
   addBookmark: (key: string, cfi: string, chapter: string, excerpt: string) =>
