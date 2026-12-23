@@ -1006,3 +1006,162 @@
 .settings-foot .reset { font-size: var(--fs-xs); padding: 4px 10px; cursor: pointer; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--card); color: var(--text-soft); }
 .settings-foot .reset:hover { color: var(--danger); border-color: var(--danger-line); }
 .settings-foot .muted { font-size: var(--fs-xs); }
+
+/* ---- F-09 脚注/尾注弹层：内容来自 foliate FootnoteHandler 抽出的本书片段 ---- */
+.footnote-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.45);
+  padding: 24px;
+}
+
+.footnote-sheet {
+  width: min(680px, 100%);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.28);
+  overflow: hidden;
+}
+
+.footnote-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.footnote-title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--primary-deep);
+}
+
+.footnote-return {
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--soft);
+  color: var(--text);
+  padding: 5px 10px;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+.footnote-return:hover { background: var(--primary-soft); color: var(--primary-text); }
+
+.footnote-body {
+  overflow: auto;
+  padding: 14px 18px;
+  font-size: var(--fs-base);
+  line-height: 1.7;
+}
+
+/* EPUB 里脚注 aside 常带 epub:type="footnote" 且默认隐藏，抽出后必须强制可见 */
+.footnote-body aside,
+.footnote-body [epub\|type~="footnote"],
+.footnote-body [epub\|type~="endnote"] {
+  display: block !important;
+  visibility: visible !important;
+}
+
+.footnote-body p { margin: 0 0 0.6em; }
+.footnote-body a { color: var(--primary); }
+
+/* ---- F-10 内嵌图片放大层 ---- */
+.image-zoom-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.86);
+  color: #f8fafc;
+  user-select: none;
+}
+
+.image-zoom-bar {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--r-lg);
+  max-width: 90vw;
+}
+
+.image-zoom-bar button {
+  min-width: 30px;
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: #f8fafc;
+  font-size: var(--fs-base);
+  cursor: pointer;
+}
+
+.image-zoom-bar button:hover { background: rgba(255, 255, 255, 0.16); }
+.image-zoom-bar .image-zoom-pct { min-width: 56px; font-variant-numeric: tabular-nums; }
+
+.image-zoom-caption {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+  color: #cbd5e1;
+}
+
+.image-zoom-stage {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 64px 24px 48px;
+}
+
+.image-zoom-stage img {
+  max-width: 88vw;
+  max-height: 82vh;
+  object-fit: contain;
+  transition: transform 0.12s ease-out;
+  transform-origin: center center;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.4);
+}
+
+.image-zoom-hint {
+  position: absolute;
+  bottom: 14px;
+  font-size: var(--fs-sm);
+  color: #cbd5e1;
+}
+
+/* FootnoteHandler 的临时视图容器：离屏但保持可布局，否则分页 iframe 不加载 */
+.footnote-render-host {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 640px;
+  height: 900px;
+  visibility: hidden;
+  overflow: hidden;
+  pointer-events: none;
+}

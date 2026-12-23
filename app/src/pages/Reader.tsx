@@ -17,6 +17,10 @@ import SearchPanel from "./reader/SearchPanel";
 import SelectionToolbar from "./reader/SelectionToolbar";
 import { useSelectionToolbar } from "./reader/useSelectionToolbar";
 import UnifiedMarks from "./reader/UnifiedMarks";
+import { useFootnotes } from "./reader/useFootnotes";
+import FootnoteOverlay from "./reader/FootnoteOverlay";
+import { useImageZoom } from "./reader/useImageZoom";
+import ImageZoomOverlay from "./reader/ImageZoomOverlay";
 
 type BookRef = { key: string; title: string };
 
@@ -92,6 +96,7 @@ export default function Reader({ book }: { book: BookRef }) {
 
   const dict = useDict(viewRef, setMarksMsg);
   const toolbar = useSelectionToolbar(hostRef, viewRef, setMarksMsg);
+  const imageZoom = useImageZoom();
   const search = useSearch(viewRef, setMarksMsg);
   const pager = usePageTurn(viewRef);
   const toc = useToc(viewRef);
@@ -173,10 +178,13 @@ export default function Reader({ book }: { book: BookRef }) {
       // 高亮层要绑 mouseup（划词即显色），doc 换了要重新绑
       highlights.onDocReady(doc);
       toolbar.onDocReady(doc);
+      imageZoom.onDocReady(doc);
     },
     onToc: (items) => toc.load(items as TocItem[]),
     onStylesReady: prefs.applyReady,
   });
+  // F-09：view 就绪后接 foliate FootnoteHandler，只拦脚注引用
+  const footnotes = useFootnotes(viewRef, !!rt, setMarksMsg);
 
   const sel = toolbar.selection;
   const existingHighlight = sel
@@ -395,6 +403,17 @@ export default function Reader({ book }: { book: BookRef }) {
           )}
         </div>
       </aside>
+      {footnotes.footnote && (
+        <FootnoteOverlay data={footnotes.footnote} onClose={footnotes.close} />
+      )}
+      {imageZoom.image && (
+        <ImageZoomOverlay
+          image={imageZoom.image}
+          zoom={imageZoom.zoom}
+          setZoom={imageZoom.setZoom}
+          onClose={imageZoom.close}
+        />
+      )}
     </div>
   );
 }
