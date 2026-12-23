@@ -53,8 +53,8 @@
 | F-06 | 划词浮动工具条（查词/高亮/朗读/复制 就地唤起） | 体验 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`useSelectionToolbar.ts` + `SelectionToolbar.tsx`，60ms 弹出 / 四动作 / 边界翻转，浏览器实测 15/0） | F-02 |
 | F-07 | 高亮 / 笔记 / 书签统一列表 + 全文检索 | 标注 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`UnifiedMarks.tsx` 三类同列 + 类型标签 + 关键词过滤 + 点击跳转，浏览器实测 10/0） | F-02 |
 | F-08 | 历史位置回跳 + 固定页 pin | 导航 | P1 | 2–3 | ❌ | F-00 |
-| F-09 | EPUB 脚注/尾注跳转 | 导航 | P1 | 2–3 | ❌ | foliate `footnotes.js` |
-| F-10 | 内嵌图片点击放大 | 导航 | P1 | 1–2 | ❌ | foliate `quote-image.js` |
+| F-09 | EPUB 脚注/尾注跳转 | 导航 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`useFootnotes.ts` + `FootnoteOverlay.tsx`，foliate `FootnoteHandler` 弹层 + 返回引用处，浏览器实测 24/0 含 F-10） | foliate `footnotes.js` |
+| F-10 | 内嵌图片点击放大 | 导航 | P1 | 1–2 | ✅ **已完成**（2026-12-23，`useImageZoom.ts` + `ImageZoomOverlay.tsx`，25%–400% 缩放 + Esc 关闭位置不变，浏览器实测 24/0 含 F-09） | **自研**（原表依赖 `quote-image.js` 系勘误，见下） |
 | F-11 | Book Map / Page Browser 缩略图浏览 | 导航 | P1 | 5–8 | ❌ | 离屏渲染缓存层 |
 | F-12 | 阅读统计面板（时长/页数/天趋势） | 体验 | P1 | 3–4 | ✅ `viewmix.py:162 _flush_reading_stats` | 采集埋点 |
 | F-13 | 局域网同步 UI（默认不监听，显式开启 + PIN） | 生态 | P1 | 3–4 | ✅ `desktop/lansync.py` 全套 + `services.lansync_*` 6 函数 | 零云开关落地 |
@@ -744,11 +744,15 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 **F-08 历史位置回跳 + 固定页 pin**（2–3 人日）
 做什么：记录最近 N 个阅读位置（去重），提供「最近位置」列表；允许把当前页 pin 住固定。为什么这个优先级：进度只存「最后一次」，换设备或误关窗口就丢了上下文；后端 `progress.json` 结构可扩展，成本低。验收：连续阅读产生 ≥3 条历史；点击历史项 300ms 内跳回；pin 的页在切书后仍存在且可跳转。
 
-**F-09 EPUB 脚注/尾注跳转**（2–3 人日）
+**F-09 EPUB 脚注/尾注跳转**（2–3 人日）✅ 已落地（2026-12-23）
 做什么：点脚注引用跳到底部脚注区并可返回。foliate 已提供 `footnotes.js`（`FootnoteHandler`），本项目未接。为什么这个优先级：学术/引文类 EPUB 读完脚注就没法读，是真实的「读不下去」场景；成本主要是接线。验收：含脚注的 EPUB 点击 `sup` 引用跳到脚注区并高亮目标；返回按钮回到引用处；无脚注的书不受影响。
 
-**F-10 内嵌图片点击放大**（1–2 人日）
-做什么：点击正文插图弹出大图层，支持缩放与关闭。foliate 提供 `quote-image.js`。为什么这个优先级：实现很轻，但阅读体验提升明显（插图多的书——图集/教材——受益大）。验收：点击图片弹出原图层；滚轮/按钮缩放 25%–400%；Esc 关闭后回到正文且滚动位置不变。
+**落地要点 / 勘误**：接 `FootnoteHandler` 时有两个 foliate 内部坑，不处理会静默失效——① 它新建的临时 `foliate-view` 未插入 DOM 时分页 iframe 不加载，`load`/`render` 永不触发；必须在 `before-render` 事件里把 `detail.view` 挂到离屏但可布局的 `.footnote-render-host`（`visibility: hidden`，不能 `display: none`）。② 抽出脚注片段后**立刻** `close()` 会引发 `paginator.js` 的 ResizeObserver / iframe 卸载竞态，产生两条未捕获异常；延迟 300ms 释放即可消除。弹层关闭即回到引用处，主视图从未离开当前页，滚动位置天然不变。
+
+**F-10 内嵌图片点击放大**（1–2 人日）✅ 已落地（2026-12-23）
+做什么：点击正文插图弹出大图层，支持缩放与关闭。~~foliate 提供 `quote-image.js`~~ **规格勘误**：`quote-image.js` 实际是「生成引文分享卡片图片」（`foliate-quoteimage` 自定义元素，`getBlob({title, author, text})`），并非正文插图放大；本项改为自研 `useImageZoom.ts` + `ImageZoomOverlay.tsx`，在渲染 doc 上绑捕获阶段 click，命中 `img` 即弹原图层（foliate 把 EPUB 内图片解为 `blob:` URL，属正常）。为什么这个优先级：实现很轻，但阅读体验提升明显（插图多的书——图集/教材——受益大）。验收：点击图片弹出原图层；滚轮/按钮缩放 25%–400%；Esc 关闭后回到正文且滚动位置不变。
+
+**验收取证**：`_test/f02/gen_f09_f10_probe.py` 生成含 `epub:type=noteref` + 内嵌 PNG 的最小 EPUB，`_test/f09-f10-verify.mjs` 在真实 Edge + CDP 下跑 24 项全过（含普通书不受影响与全程零未捕获异常）。
 
 **F-11 Book Map / Page Browser 缩略图浏览**（5–8 人日）
 做什么：全书缩略图网格 + 点击跳转 + 每页停留时长可视化。为什么这个优先级：KOReader 的招牌能力，也是我们做阅读统计的数据基础（见 F-12），但需要离屏渲染 + 缓存层，大书成本高，故放 P1 后段。验收：300 页的书缩略图网格 **≤ 5s 渲染完成**；点击任一缩略图 500ms 内跳到该页；缩略图按需懒加载（滚动到才渲染），不一次性渲染全书。
