@@ -83,13 +83,16 @@ Object.defineProperty(navigator, "clipboard", {
   value: { writeText: async (text: string) => { f06Calls.push({ method: "clipboard.writeText", text }); } },
 });
 
-// foliate 用 http://kb.localhost/book/<key> 取书，把它转到本地测试服务器
+// foliate 用 http://kb.localhost/book/<key> 取书，把它转到本地测试服务器。
+// 默认 /probe-book.epub；?fixture=plain 时切到普通书（验 F-09/F-10 无脚注无图不受影响）。
+const FIXTURE = location.search.includes("fixture=plain")
+  ? "/plain-book.epub" : "/probe-book.epub";
 const origFetch = window.fetch;
 window.fetch = ((input: any, init?: any) => {
   const url = typeof input === "string" ? input : input?.url || "";
   if (url.includes("kb.localhost/book/")) {
     const u = new URL(url);
-    return origFetch("/probe-book.epub" + u.search, init);
+    return origFetch(FIXTURE + u.search, init);
   }
   return origFetch(input, init);
 }) as any;
