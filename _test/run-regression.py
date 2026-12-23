@@ -99,6 +99,7 @@ PY_TESTS = [
     # P0-f 界面层：toast 噪声 / 书签文案 / 章节落地
     # ⚠️ 必须用项目虚拟环境（系统 Python 没装 ttkbootstrap）→ 见下方 py_for()
     ("P0-f界面层", ["test-p0f-ui.py"]),
+    ("历史位置与阅读统计", ["test-history-stats.py"]),
     ("阅读器增强(搜索/书签)", ["test-search-bookmarks.py"]),
     ("桌面版(内核/界面)", ["test-desktop.py"]),
     ("UI组件库", ["test-components.py"]),
@@ -159,6 +160,8 @@ NODE_TESTS = [
     ("统一标注列表(浏览器实测)", ["f07-verify.mjs"], 300),
     # F-09 脚注跳转 + F-10 图片放大：合成探针 EPUB + 真实 Edge + CDP
     ("脚注与图片放大(浏览器实测)", ["f09-f10-verify.mjs"], 300),
+    # F-08 历史位置回跳 + pin / F-12 阅读统计面板：真实 Edge + CDP
+    ("历史位置与阅读统计(浏览器实测)", ["f08-f12-verify.mjs"], 300),
 ]
 
 

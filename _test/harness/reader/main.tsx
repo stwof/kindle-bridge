@@ -4,6 +4,7 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Reader from "../src/pages/Reader";
+import Stats from "../src/pages/Stats";
 
 const KEY = "f01-test-key";
 const FAKE_META = {
@@ -15,7 +16,33 @@ const FAKE_META = {
 // F-06 划词工具条要验证四个动作的调用链，把调用记录到 __f06Calls 供 CDP 读取。
 const f06Calls: any[] = [];
 (window as any).__f06Calls = f06Calls;
+const f08Calls: any[] = [];
+(window as any).__f08Calls = f08Calls;
+const f12Calls: any[] = [];
+(window as any).__f12Calls = f12Calls;
 let annotSeq = 0;
+// F-08/F-12 验收专用内存库（按书 key 存，切书后仍保留）
+const HISTORY_LIMIT = 20;
+const histByKey: Record<string, any[]> = {};
+const pinByKey: Record<string, any> = {};
+const statsStore: Record<string, any> = {};
+const dailyStore: Record<string, any> = {};
+const SEEDED_HS = location.search.includes("seed=f08f12");
+if (SEEDED_HS) {
+  const now = Math.floor(Date.now() / 1000);
+  histByKey[KEY] = [
+    { cfi: "epubcfi(/6/2!/4/2,1)", percent: 10, chapter: "第 1 节", at: now - 30 },
+    { cfi: "epubcfi(/6/4!/4/2,2)", percent: 20, chapter: "第 2 节", at: now - 60 },
+    { cfi: "epubcfi(/6/6!/4/2,3)", percent: 30, chapter: "第 3 节", at: now - 90 },
+  ];
+  pinByKey[KEY] = {
+    cfi: "epubcfi(/6/8!/4/2,4)", percent: 40, chapter: "第 4 节",
+    label: "", at: now - 120,
+  };
+  statsStore[KEY] = { seconds: 185, pages: 12, sessions: 1, at: now - 60 };
+  const day = new Date().toISOString().slice(0, 10);
+  dailyStore[day] = { seconds: 185, pages: 12, sessions: 1, at: now - 60 };
+}
 // F-07 验收专用：?seed=f07 时预置书签/高亮/笔记三类样本；
 // 不带该参数时保持空库，不影响 F-06 的划词去重与计数断言。
 const SEEDED = location.search.includes("seed=f07");
@@ -37,7 +64,72 @@ const annots: any[] = SEEDED ? [
     if (cmd === "core_call") {
       const m = args?.method;
       const p = args?.params || {};
-      if (m === "book.meta") return FAKE_META;
+      if (m === "book.meta") return { ...FAKE_META, key: p.key || KEY };
+      // F-08：历史位置与固定页（与 kindle/reader.py 同口径）
+      if (m === "progress.historyGet") {
+        f08Calls.push({ method: m, key: p.key });
+        return { history: (histByKey[p.key] || []).slice(), pin: pinByKey[p.key] || null };
+      }
+      if (m === "progress.historyAdd") {
+        f08Calls.push({ method: m, key: p.key, cfi: p.cfi, percent: p.percent });
+        const list = (histByKey[p.key] || []).filter((h) => h.cfi !== p.cfi);
+        list.unshift({ cfi: p.cfi, percent: p.percent, chapter: p.chapter || "",
+          at: Math.floor(Date.now() / 1000) });
+        histByKey[p.key] = list.slice(0, HISTORY_LIMIT);
+        return { ok: true, history: histByKey[p.key].slice() };
+      }
+      if (m === "progress.pinSet") {
+        f08Calls.push({ method: m, key: p.key, cfi: p.cfi });
+        const pin = { cfi: p.cfi, percent: p.percent, chapter: p.chapter || "",
+          label: p.label || "", at: Math.floor(Date.now() / 1000) };
+        pinByKey[p.key] = pin;
+        return { ok: true, pin };
+      }
+      if (m === "progress.pinClear") {
+        f08Calls.push({ method: m, key: p.key });
+        delete pinByKey[p.key];
+        return { ok: true };
+      }
+      if (m === "progress.pins") {
+        return Object.entries(pinByKey).map(([key, pin]) => ({ ...pin, key }));
+      }
+      // F-12：阅读统计（心跳不计会话；结算时按 sessionSeconds >= 30 判定）
+      if (m === "stats.add") {
+        f12Calls.push({ ...p });
+        const secs = Math.max(0, Number(p.seconds) || 0);
+        const pages = Math.max(0, Number(p.pages) || 0);
+        const eff = p.sessionSeconds == null ? secs : Number(p.sessionSeconds);
+        const valid = p.countSession !== false && eff >= 30;
+        const cur = statsStore[p.key] || { seconds: 0, pages: 0, sessions: 0, at: 0 };
+        cur.seconds = Math.round((cur.seconds + secs) * 10) / 10;
+        cur.pages += pages;
+        if (valid) cur.sessions += 1;
+        cur.at = Math.floor(Date.now() / 1000);
+        statsStore[p.key] = cur;
+        const day = new Date().toISOString().slice(0, 10);
+        const d = dailyStore[day] || { seconds: 0, pages: 0, sessions: 0 };
+        d.seconds = Math.round((d.seconds + secs) * 10) / 10;
+        d.pages += pages;
+        if (valid) d.sessions += 1;
+        dailyStore[day] = d;
+        return { ok: true, stats: cur, daily: d };
+      }
+      if (m === "stats.get") return statsStore[p.key] || {};
+      if (m === "stats.overview") {
+        const total = { seconds: 0, pages: 0, sessions: 0 };
+        const books = Object.entries(statsStore).map(([key, s]) => {
+          total.seconds = Math.round((total.seconds + s.seconds) * 10) / 10;
+          total.pages += s.pages;
+          total.sessions += s.sessions;
+          return { key, title: key === KEY ? "测试书" : "另一本书", ...s };
+        });
+        const days: any[] = [];
+        for (let i = 13; i >= 0; i--) {
+          const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+          days.push({ day: d, ...(dailyStore[d] || { seconds: 0, pages: 0, sessions: 0 }) });
+        }
+        return { total, daily: days, books };
+      }
       if (m === "bookmark.list") return SEED_BOOKMARKS.slice();
       if (m === "annotation.list") return annots.slice();
       if (m === "annotation.add") {
@@ -97,18 +189,39 @@ window.fetch = ((input: any, init?: any) => {
   return origFetch(input, init);
 }) as any;
 
+const OTHER_KEY = "f01-test-key-2";
+
 function App() {
   const [n, setN] = useState(0);
+  const [bookKey, setBookKey] = useState(() => {
+    const m = location.hash.match(/^#\/read\/(.+)$/);
+    return m ? decodeURIComponent(m[1]) : KEY;
+  });
   useEffect(() => {
     const t = setInterval(() => setN((x) => x + 1), 500);
     return () => clearInterval(t);
   }, []);
+  // F-08：模拟应用切书（真实场景由 App.tsx 的 hash 路由驱动）
+  useEffect(() => {
+    const onHash = () => {
+      const m = location.hash.match(/^#\/read\/(.+)$/);
+      setBookKey(m ? decodeURIComponent(m[1]) : KEY);
+    };
+    window.addEventListener("hashchange", onHash);
+    (window as any).__switchBook = (k: string) => { location.hash = `#/read/${k}`; };
+    (window as any).__otherKey = OTHER_KEY;
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   return (
     <div>
-      <Reader book={{ key: KEY, title: "测试书" }} />
+      <Reader key={bookKey} book={{ key: bookKey, title: "测试书" }} />
       <div id="tick">{n}</div>
     </div>
   );
 }
 
-createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+createRoot(document.getElementById("root")!).render(
+  location.search.includes("panel=stats")
+    ? <StrictMode><Stats /></StrictMode>
+    : <StrictMode><App /></StrictMode>,
+);
