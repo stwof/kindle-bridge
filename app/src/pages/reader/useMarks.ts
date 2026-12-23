@@ -4,7 +4,8 @@ import type { MutableRefObject } from "react";
 import { api, type Annotation, type Bookmark } from "../../lib/core";
 import { resolveKbToCfi, sectionCfi } from "../../lib/cfi";
 
-export type MarksTab = "bookmarks" | "annots" | "search";
+// F-07：书签/高亮/笔记合并为统一列表（all），搜索保持独立 tab
+export type MarksTab = "all" | "search";
 
 export function useMarks(
   key: string,
@@ -64,7 +65,7 @@ export function useMarks(
       return;
     }
     onNotice("已加书签");
-    setTab("bookmarks");
+    setTab("all");
     await refreshMarks();
   }, [key, viewRef, onNotice, setTab, refreshMarks]);
 
@@ -107,7 +108,7 @@ export function useMarks(
       }
     }
     onNotice("已记笔记");
-    setTab("annots");
+    setTab("all");
     await refreshMarks();
     return true;
   }, [key, viewRef, onNotice, setTab, refreshMarks, onAnnotate]);

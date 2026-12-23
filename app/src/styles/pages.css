@@ -155,6 +155,40 @@
   min-width: 92px;
 }
 
+/* F-06 划词浮动工具条：坐标相对 .reader-stage，层级高于正文与翻页条 */
+.selection-toolbar {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.22);
+  white-space: nowrap;
+}
+
+.selection-toolbar button {
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: 5px 8px;
+  font-size: var(--fs-xs);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.selection-toolbar button:hover {
+  background: var(--soft);
+}
+
+.selection-toolbar button.close {
+  color: var(--muted);
+  padding: 5px 6px;
+}
+
 .pager-hint {
   font-size: var(--fs-xs);
   color: var(--faint);
@@ -379,6 +413,34 @@
   color: var(--warn);
   margin: 6px 0;
 }
+
+/* F-07 统一标注列表：关键词过滤 + 三类标签 */
+.marks-filter {
+  width: 100%;
+  padding: 6px 9px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.mark-kind {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  background: var(--soft);
+  color: var(--muted);
+}
+
+.mark-kind.kind-bookmark { color: var(--primary-strong); }
+.mark-kind.kind-highlight { color: #a16207; }
+.mark-kind.kind-note { color: #0f766e; }
 
 .marks-list {
   list-style: none;

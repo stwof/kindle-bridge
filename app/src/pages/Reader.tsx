@@ -14,6 +14,9 @@ import ReaderSettings from "./reader/ReaderSettings";
 import type { Runtime } from "./reader/types";
 import { DictCard } from "./reader/DictCard";
 import SearchPanel from "./reader/SearchPanel";
+import SelectionToolbar from "./reader/SelectionToolbar";
+import { useSelectionToolbar } from "./reader/useSelectionToolbar";
+import UnifiedMarks from "./reader/UnifiedMarks";
 
 type BookRef = { key: string; title: string };
 
@@ -84,10 +87,11 @@ export default function Reader({ book }: { book: BookRef }) {
   const [rt, setRt] = useState<Runtime | null>(null);
   const [percent, setPercent] = useState(0);
   const [savedAt, setSavedAt] = useState("");
-  const [tab, setTab] = useState<MarksTab>("bookmarks");
+  const [tab, setTab] = useState<MarksTab>("all");
   const [marksMsg, setMarksMsg] = useState("");
 
   const dict = useDict(viewRef, setMarksMsg);
+  const toolbar = useSelectionToolbar(hostRef, viewRef, setMarksMsg);
   const search = useSearch(viewRef, setMarksMsg);
   const pager = usePageTurn(viewRef);
   const toc = useToc(viewRef);
@@ -168,20 +172,49 @@ export default function Reader({ book }: { book: BookRef }) {
       pager.onDocReady(doc);
       // 高亮层要绑 mouseup（划词即显色），doc 换了要重新绑
       highlights.onDocReady(doc);
+      toolbar.onDocReady(doc);
     },
     onToc: (items) => toc.load(items as TocItem[]),
     onStylesReady: prefs.applyReady,
   });
 
+  const sel = toolbar.selection;
+  const existingHighlight = sel
+    ? [...highlights.records, ...highlights.pending].find((r) => r.cfi === sel.cfi)
+    : undefined;
+
   return (
     <div className="reader-page">
       <div className="reader-stage">
         <div className="reader-host" ref={hostRef} />
+        {sel && (
+          <SelectionToolbar
+            selection={sel}
+            highlighted={!!existingHighlight}
+            onLookup={(text) => { toolbar.hide(); void dict.doLookup(text); }}
+            onToggleHighlight={() => {
+              if (existingHighlight) {
+                void highlights.remove(existingHighlight.id);
+                setMarksMsg("已取消高亮");
+              } else {
+                void highlights.highlight(
+                  sel.text, sel.cfi, sel.chapter,
+                  prefs.prefs.highlightColor, prefs.prefs.highlightStyle,
+                  sel.pre, sel.post,
+                );
+              }
+              toolbar.hide();
+            }}
+            onSpeak={(text) => { toolbar.hide(); void toolbar.speak(text); }}
+            onCopy={(text) => { toolbar.hide(); void toolbar.copy(text); }}
+            onClose={toolbar.hide}
+          />
+        )}
         {rt && !error && (
           <div className="reader-pager">
             <button
               className="mini"
-              onClick={(e) => { e.currentTarget.blur(); pager.prev(); }}
+              onClick={(e) => { e.currentTarget.blur(); toolbar.hide(); pager.prev(); }}
               title="上一页（← / PageUp）"
             >
               ‹ 上一页
@@ -189,7 +222,7 @@ export default function Reader({ book }: { book: BookRef }) {
             <span className="pager-hint">← → / PgUp PgDn / 空格 翻页</span>
             <button
               className="mini"
-              onClick={(e) => { e.currentTarget.blur(); pager.next(); }}
+              onClick={(e) => { e.currentTarget.blur(); toolbar.hide(); pager.next(); }}
               title="下一页（→ / PageDown / 空格）"
             >
               下一页 ›
@@ -318,16 +351,10 @@ export default function Reader({ book }: { book: BookRef }) {
 
           <div className="marks-tabs">
             <button
-              className={tab === "bookmarks" ? "on" : ""}
-              onClick={() => setTab("bookmarks")}
+              className={tab === "all" ? "on" : ""}
+              onClick={() => setTab("all")}
             >
-              书签 {marks.bookmarks.length}
-            </button>
-            <button
-              className={tab === "annots" ? "on" : ""}
-              onClick={() => setTab("annots")}
-            >
-              笔记 {highlights.records.length}
+              标注 {marks.bookmarks.length + highlights.records.length}
             </button>
             <button
               className={tab === "search" ? "on" : ""}
@@ -358,49 +385,13 @@ export default function Reader({ book }: { book: BookRef }) {
               progress={search.progress}
             />
           ) : (
-            <ul className="marks-list">
-              {tab === "bookmarks" &&
-                marks.bookmarks.map((b) => (
-                  <li key={b.id}>
-                    <button className="del" onClick={() => marks.removeBookmark(b.id)}>
-                      ×
-                    </button>
-                    <button className="jump" onClick={() => marks.jumpTo(b.cfi)}>
-                      {b.excerpt || b.chapter || "书签"}
-                    </button>
-                    <div className="meta">
-                      {b.chapter}
-                      {b.created_at
-                        ? ` · ${new Date(b.created_at * 1000).toLocaleString()}`
-                        : ""}
-                    </div>
-                  </li>
-                ))}
-
-              {tab === "annots" &&
-                highlights.records.map((a) => (
-                  <li key={a.id}>
-                    <button className="del" onClick={() => highlights.remove(a.id)}>
-                      ×
-                    </button>
-                    <button className="jump" onClick={() => marks.jumpTo(a.cfi)}>
-                      {a.text}
-                    </button>
-                    {a.note && <div className="meta">{a.note}</div>}
-                    <div className="meta">
-                      {a.chapter}
-                      {a.broken ? " · 定位失效" : ""}
-                    </div>
-                  </li>
-                ))}
-
-              {tab === "bookmarks" && marks.bookmarks.length === 0 && (
-                <li className="empty">还没有书签</li>
-              )}
-              {tab === "annots" && highlights.records.length === 0 && (
-                <li className="empty">选中正文后点「✎ 笔记」</li>
-              )}
-            </ul>
+            <UnifiedMarks
+              bookmarks={marks.bookmarks}
+              annots={highlights.records}
+              onJump={marks.jumpTo}
+              onRemoveBookmark={marks.removeBookmark}
+              onRemoveAnnot={highlights.remove}
+            />
           )}
         </div>
       </aside>

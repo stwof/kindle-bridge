@@ -91,7 +91,7 @@ export type HighlightRecord = {
  * 跨节点选区用 commonAncestor 的纯文本兜底；任何 DOM 异常都退化成空串，
  * 绝不能因为取上下文失败而让「划词高亮」本身失效。
  */
-function selectionContext(range: Range): { pre: string; post: string } {
+export function selectionContext(range: Range): { pre: string; post: string } {
   try {
     const selected = range.toString() || "";
     const startText = range.startContainer.textContent || "";
@@ -481,6 +481,10 @@ export function useHighlights(
         onNotice("先在正文里选中一段文字");
         return null;
       }
+      // 幂等保护：划词即显色（120ms 防抖）与浮动工具条（60ms）可能同时命中同一选区，
+      // 落库完成前重复调用不能画两遍或写两条标注。
+      const dup = [...recordsRef.current, ...pendingRef.current].find((r) => r.cfi === cfi);
+      if (dup) return dup;
       const rec: HighlightRecord = {
         id: `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         cfi,
