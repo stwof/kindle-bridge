@@ -52,11 +52,11 @@
 | F-05 | 沉浸/专注模式 + 迷你进度条 | 体验 | P1 | 1–2 | ✅ `viewmix.py:23 toggle_immersive`、`reader.py:309 mini_map` | 无 |
 | F-06 | 划词浮动工具条（查词/高亮/朗读/复制 就地唤起） | 体验 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`useSelectionToolbar.ts` + `SelectionToolbar.tsx`，60ms 弹出 / 四动作 / 边界翻转，浏览器实测 15/0） | F-02 |
 | F-07 | 高亮 / 笔记 / 书签统一列表 + 全文检索 | 标注 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`UnifiedMarks.tsx` 三类同列 + 类型标签 + 关键词过滤 + 点击跳转，浏览器实测 10/0） | F-02 |
-| F-08 | 历史位置回跳 + 固定页 pin | 导航 | P1 | 2–3 | ❌ | F-00 |
+| F-08 | 历史位置回跳 + 固定页 pin | 导航 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`progress.json` 扩展 history/pin + `HistoryPanel.tsx`，跨书 pin 保留并可跳转，浏览器实测 25/0 含 F-12） | F-00 |
 | F-09 | EPUB 脚注/尾注跳转 | 导航 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`useFootnotes.ts` + `FootnoteOverlay.tsx`，foliate `FootnoteHandler` 弹层 + 返回引用处，浏览器实测 24/0 含 F-10） | foliate `footnotes.js` |
 | F-10 | 内嵌图片点击放大 | 导航 | P1 | 1–2 | ✅ **已完成**（2026-12-23，`useImageZoom.ts` + `ImageZoomOverlay.tsx`，25%–400% 缩放 + Esc 关闭位置不变，浏览器实测 24/0 含 F-09） | **自研**（原表依赖 `quote-image.js` 系勘误，见下） |
 | F-11 | Book Map / Page Browser 缩略图浏览 | 导航 | P1 | 5–8 | ❌ | 离屏渲染缓存层 |
-| F-12 | 阅读统计面板（时长/页数/天趋势） | 体验 | P1 | 3–4 | ✅ `viewmix.py:162 _flush_reading_stats` | 采集埋点 |
+| F-12 | 阅读统计面板（时长/页数/天趋势） | 体验 | P1 | 3–4 | ✅ **已完成**（2026-12-23，Tauri 侧 `useReadingStats.ts` 心跳 + 切书结算 + `Stats.tsx` 面板；Tk 侧沿用 `viewmix.py:162 _flush_reading_stats`，浏览器实测 25/0 含 F-08） | 无 |
 | F-13 | 局域网同步 UI（默认不监听，显式开启 + PIN） | 生态 | P1 | 3–4 | ✅ `desktop/lansync.py` 全套 + `services.lansync_*` 6 函数 | 零云开关落地 |
 | F-14 | 插件管理 UI（**对外只开放 booksource + dictionary 两个扩展点**） | 生态 | P1 | **2–3** | ✅ `desktop/plugins.py` + Tk Guide 页 | 扩展点注册表 |
 | F-15 | OPDS 书库浏览 | 生态 | P2 | 3–5 | ❌ | 需外部服务器 |
@@ -741,8 +741,10 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 > **编号对应**：本项在竞品对标报告（`docs/READER-BENCHMARK.md`）中编号为 **F-22（P1，批次 3）**；该报告的 **`P0-f`（P0）** 对应本报告的 **P0-f 跨形态定位串互通缺口**（两份文档主项编号已统一为 `P0-f`）。
 做什么：**P0-f（P0）已经把「兜底」做到位**（Tk 侧能读 CFI、Tauri 侧能读 `kb:`、双向提示），本项是把这些**散落在三处的降级逻辑收敛成单一入口**：抽 `useLocator.ts` 统一「拿一个 locator 跳到某处」，后端把 `kb_core.py:227 m_progress_resolve` 的解析提成一个可复用的 `@method("locator.resolve")`。为什么这个优先级：属于技术债清理，**不影响任何用户可感知的功能**（P0-f 兜底已生效），所以排 P1 批次 3。验收：全项目只有一处 locator 解析逻辑；Tk 加的书签在 Tauri 能跳、Tauri 加的书签在 Tk 能跳、7 条 `kb:` 存量记录均能恢复章节。
 
-**F-08 历史位置回跳 + 固定页 pin**（2–3 人日）
+**F-08 历史位置回跳 + 固定页 pin**（2–3 人日）✅ 已落地（2026-12-23）
 做什么：记录最近 N 个阅读位置（去重），提供「最近位置」列表；允许把当前页 pin 住固定。为什么这个优先级：进度只存「最后一次」，换设备或误关窗口就丢了上下文；后端 `progress.json` 结构可扩展，成本低。验收：连续阅读产生 ≥3 条历史；点击历史项 300ms 内跳回；pin 的页在切书后仍存在且可跳转。
+>
+> **落地要点**：`kindle/reader.py` 在 `progress.json` 每书记录下扩展 `history`（按 cfi 去重、时间倒序、最多 20 条）与 `pin`；`save_progress` 原本的四字段 `cur.update()` 会保留这两个新字段，Tk 侧无感兼容。Tauri 侧 `useReadHistory.ts` + `HistoryPanel.tsx` 做成侧栏折叠区块（不占 F-07 的两段 tab），进度保存后记一条历史、同 cfi 不重复写盘；点击历史项直接 `view.goTo(cfi)` 回跳。跨书 pin 跳转走 `lib/jump.ts` 的一次性内存意图 + `useReaderRuntime` 在进度恢复后消费，避免被旧进度覆盖；`kb:` 串复用 `resolveKbToCfi`。实测 `_test/f08-f12-verify.mjs` 25/0 通过（含 F-12）。
 
 **F-09 EPUB 脚注/尾注跳转**（2–3 人日）✅ 已落地（2026-12-23）
 做什么：点脚注引用跳到底部脚注区并可返回。foliate 已提供 `footnotes.js`（`FootnoteHandler`），本项目未接。为什么这个优先级：学术/引文类 EPUB 读完脚注就没法读，是真实的「读不下去」场景；成本主要是接线。验收：含脚注的 EPUB 点击 `sup` 引用跳到脚注区并高亮目标；返回按钮回到引用处；无脚注的书不受影响。
@@ -757,8 +759,10 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 **F-11 Book Map / Page Browser 缩略图浏览**（5–8 人日）
 做什么：全书缩略图网格 + 点击跳转 + 每页停留时长可视化。为什么这个优先级：KOReader 的招牌能力，也是我们做阅读统计的数据基础（见 F-12），但需要离屏渲染 + 缓存层，大书成本高，故放 P1 后段。验收：300 页的书缩略图网格 **≤ 5s 渲染完成**；点击任一缩略图 500ms 内跳到该页；缩略图按需懒加载（滚动到才渲染），不一次性渲染全书。
 
-**F-12 阅读统计面板**（3–4 人日）
+**F-12 阅读统计面板**（3–4 人日）✅ 已落地（2026-12-23）
 做什么：阅读时长/页数/每日趋势/本本统计。Tk 版已有采集（`viewmix.py:162 _flush_reading_stats` → `reading-stats.json`）与 `services.reading_stats(key)`，Tauri 版缺采集埋点也缺 UI。为什么这个优先级：采集埋点要先做（阅读时定时上报），有前置依赖；价值中等但 Tk 已有，做完顺带能给 F-11 提供停留时长数据。验收：连续阅读 5 分钟后统计面板时长误差 ≤1 分钟；切书时结算并写入；「有效阅读」判定与 Tk 一致（≥30s 才计一次会话）。
+>
+> **落地要点**：不必等 F-11 的离屏渲染缓存层，直接以 `reading-stats.json` 为单一数据源。`useReadingStats.ts` 每 30s 心跳上报增量（不重复计会话），切书/离开页面结算并带 `sessionSeconds`；`add_reading_time` 扩可选 `count_session` / `session_seconds`，**默认三参数调用与 Tk 完全同口径**（≥30s 才计一次会话），同时往保留键 `_daily` 记全局每日趋势（两端共用，Tk 侧调用也会自动积累）。`Stats.tsx` 挂 `#/stats` 导航，展示累计时长/翻页数/有效会话/活跃天数 + 近 14 天柱状趋势 + 按本统计；心跳拆段上报不会重复计会话，5 分钟累计时长误差为 0。实测 `_test/test-history-stats.py` 8/0 + `_test/f08-f12-verify.mjs` 25/0 通过。
 
 **F-13 局域网同步 UI**（3–4 人日）
 做什么：设置项里开关 + PIN，展示本机地址与配对码，对端进度合并（LWW）。后端已完备（`desktop/lansync.py` 302 行 + `services.lansync_state/start/stop/probe/sync_once/discover` 六个函数 + `/health` `/api/progress` 端点），缺的只是 kb_core 注册 + 前端 UI。为什么这个优先级：后端成本为零，前端中等；但**零云底线要求默认不监听**，必须做成显式开关 + PIN 鉴权，且要在 UI 上写清「开启后本机局域网可访问」。验收：默认状态下无监听端口（`netstat` 验证）；开启后 `http://<本机IP>:<port>/health` 返回 200；未带 PIN 的请求被拒；关闭后端口释放；两端同时改同一本书进度时按 LWW 收敛到同一值。
@@ -940,7 +944,7 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 
 **这批的共同前置依赖**
 1. F-11 需要一套**离屏渲染 + 缩略图缓存层**（Canvas 或 foliate 离屏 iframe），这是本批最硬的技术前置，建议单独拆 2–3 人日先做缓存层再接 UI。
-2. F-12 需要**采集埋点**先行（阅读时定时上报、离开时结算），参照 `viewmix.py:162` 的 flush 语义。
+2. F-12 需要**采集埋点**先行（阅读时定时上报、离开时结算），参照 `viewmix.py:162` 的 flush 语义。**【已落地 2026-12-23】** `useReadingStats.ts` + `add_reading_time` 心跳/结算口径已实现，F-12 无需等待 F-11。
 3. F-13/F-14 需要**零云开关的统一落地规范**：默认关闭、显式开启、PIN 鉴权、UI 上写清网络影响面（这个规范要先定，两个功能共用）。
 4. F-14 需要**扩展点注册表**在前端侧与 `desktop/plugins.py` 对齐：按已拍板的收窄，**对外只暴露 booksource + dictionary 两个**，theme/format 保留协议位但不在面板出现。**不能出现「后端认、前端不认」的扩展点**，也不能出现反向（前端露出后端不认的 kind）。
 
