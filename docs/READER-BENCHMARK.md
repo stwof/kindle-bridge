@@ -1,5 +1,12 @@
 ## 1. 竞品对标：Kindle Bridge 阅读器 vs KOReader
 
+> **📌 后续落地批注（2026-12-23，不改写下方 2026-11-29 核实快照）**：本文件表格保留基准分析时的原始结论，以下条目已在此后落地，行内以「【已落地】」标注。依据 `docs/READER-ROADMAP.md` 状态表与对应提交：
+> - **P0-f / F7 跨形态定位串互通**：已落地（`3fd70b6` 等，CFI→spine 映射 + percent 两级兜底 + 双向提示 + lansync 异格式保护；44+19 测试通过）。**原表中「文本载荷反查为主路径」的修法表述已被实测推翻并勘误**，实际采用 CFI→spine 映射。
+> - **P0-c / F-01 书内全文搜索（Tauri 侧）**：已落地（`2fc4e69`，`useSearch.ts` 消费 foliate `view.search()`）；Tk 侧原有。
+> - **P0-a / F-02 视觉高亮（仅 Tauri 侧）**：已落地（`0a853c4`，`useHighlights.ts` 5 样式 × 6 色 + 跨页连续 + 持久化）；**Tk 侧按 D1 决策未做正文高亮层**，仍只有目录高亮，属部分追平。
+> - **P0-b / F-03 自产标注导出**：已落地（`9e858de` 等，md/csv/json 三格式 + 前后文 + Rust 原生保存对话框 + Tk 导出入口），真机五项验证通过。
+> - **F-05 沉浸模式 + 迷你进度条**：Tk 侧验收补齐（`bb7f91c`）。
+
 ### 1.0 结论先行
 
 **不对标 KOReader 的形态，对标 KOReader 用户的「阅读工作流」。** KOReader 是「设备上的阅读器」（墨水屏原生、触屏、无动画，且**至今无官方 Windows 桌面发行版**），我们的形态是「桌面上的阅读工作台」——**在 Windows 桌面这个位置上是独占的**。两者不争夺同一位置，但**KOReader 用户的三条底线要求会直接决定我们是否被换掉：能不能搜、能不能高亮、自己的标注能不能导出**。
@@ -8,10 +15,10 @@
 
 | 优先级 | 事项 | 真实状态（代码核实） | 难度 |
 |---|---|---|---|
-| **P0-f** | **跨形态定位串互通（双向兜底 + 双向提示）** | **团长定级 P0（1–1.5 人日，与 P0 其他四项同在批次 1b）**：判据是「**是否静默损坏用户数据**」，不是「是否像阅读器」。**最隐蔽的一条**：Tauri 写的 CFI 进度在 Tk 打开时**静默归零**（`reader.py:535/539`，无任何提示）。第二条：Tk 写的 `kb:` 书签/笔记在 Tauri 点不动无兜底（进度那路已有兜底）。**修法 = 文本载荷反查为主路径 + percent 回落兜底**。范围仅 EPUB、不丢数据。**编号与 PM 路线图统一**（其 F-21 收敛治理 P1 对应本报告 F-22） | **1–1.5 人日** |
-| P0-a | **选区高亮（颜色 + 跨页）** | 两种形态**都没有**（Tk 的 `_highlight_toc()` 只加粗目录当前章，非正文高亮；Tauri 仅纯文本笔记） | 中 |
-| P0-b | **自产标注导出** | 两种形态**都没有**（exporter 已有 md/csv/json 导出器，但数据源是 Kindle clippings，不是自产标注） | **低**（管道已通，只差数据源） |
-| P0-c | **Tauri 版补全文搜索（全部可搜文本的格式）** | **Tk 版已有**（epubdoc.py:430，仅 EPUB 文本层）；**后端已有完整倒排索引**（`kindle/booksearch.py` 289 行，中文 2-gram postings、LRU 3 本、容量闸门、有专项测试，但只吃 EPUB、只被 legacy `app.py:936` 调用）；Tauri 前端零接入。**CBZ 漫画例外**：读得了但搜不了（页内无文本） | **已选型：foliate 前端 + CFI**（低） |
+| **P0-f** | **跨形态定位串互通（双向兜底 + 双向提示）** | **团长定级 P0（1–1.5 人日，与 P0 其他四项同在批次 1b）**：判据是「**是否静默损坏用户数据**」，不是「是否像阅读器」。**最隐蔽的一条**：Tauri 写的 CFI 进度在 Tk 打开时**静默归零**（`reader.py:535/539`，无任何提示）。第二条：Tk 写的 `kb:` 书签/笔记在 Tauri 点不动无兜底（进度那路已有兜底）。**修法 = 文本载荷反查为主路径 + percent 回落兜底**。范围仅 EPUB、不丢数据。**编号与 PM 路线图统一**（其 F-21 收敛治理 P1 对应本报告 F-22） | **1–1.5 人日** **【已落地 2026-12-14：P0-f，CFI→spine 映射；原「文本载荷反查」修法已被推翻，见顶部批注】** |
+| P0-a | **选区高亮（颜色 + 跨页）** | 两种形态**都没有**（Tk 的 `_highlight_toc()` 只加粗目录当前章，非正文高亮；Tauri 仅纯文本笔记） | 中 **【已落地 2026-12-03：仅 Tauri 侧 F-02；Tk 侧按 D1 决策未做，属部分追平】** |
+| P0-b | **自产标注导出** | 两种形态**都没有**（exporter 已有 md/csv/json 导出器，但数据源是 Kindle clippings，不是自产标注） | **低**（管道已通，只差数据源） **【已落地 2026-12-14：F-03，真机五项验证通过】** |
+| P0-c | **Tauri 版补全文搜索（全部可搜文本的格式）** | **Tk 版已有**（epubdoc.py:430，仅 EPUB 文本层）；**后端已有完整倒排索引**（`kindle/booksearch.py` 289 行，中文 2-gram postings、LRU 3 本、容量闸门、有专项测试，但只吃 EPUB、只被 legacy `app.py:936` 调用）；Tauri 前端零接入。**CBZ 漫画例外**：读得了但搜不了（页内无文本） | **已选型：foliate 前端 + CFI**（低） **【已落地 2026-12-02：F-01，Tauri 侧接入 `useSearch.ts`】** |
 | P0-d | **Tauri 版补阅读器内朗读** | **Tk 版已有**（选区朗读 + 整章朗读，走 tts.synth/Coqui），Tauri 版缺 | 低 |
 | **已具备诊断、待补指引**（原 P0-e，已降 P1） | **扫描版 PDF 的替代指引** | **「不装死」这条底线今天已经守住**（`kindle/reader.py:596` 已返回「PDF 没有可提取的文字（可能是扫描版，暂不支持 OCR）」→ `Reader.tsx` 的 `reader-error` 面板展示）；**真正缺的只有第三步「替代指引」**（Calibre 转换 / 另找文字版 / 放进 inbox 由我们转）。**我们明确不做 OCR / K2pdfopt 级重排**——这一步的价值恰恰是「不做 OCR 之后给用户一条出路」 | **0.2 人日**（一行文案 + 一条引导，后端零改动前端零新增组件） |
 
@@ -37,7 +44,7 @@
 | F4 | 无局域网同步 UI | **Tk 版有**：`guide.py:163 _open_lansync()` 局域网同步弹窗（默认关闭、用户主动开启才监听端口）。**Tauri 版无** | Tk 已有，Tauri 缺 UI |
 | F5 | 阅读统计（reading-stats.json，Tk 版有） | **Tk 版有采集与落盘**（`desktop/ui/mixins/viewmix.py:163 _flush_reading_stats()` 切书/离开时累加时长与页数），但**全项目未找到展示 UI**（`services.reading_stats()` 有服务、grep 无 UI 调用） | Tk 有数据无 UI，Tauri 无采集无 UI |
 | F6 | 后端无全文搜索资产 | **后端已有完整资产**：`kindle/booksearch.py`（289 行，纯标准库）实现中文 2-gram postings 倒排、进程内 LRU 3 本、按 mtime 自动失效、容量闸门（章节 ≤2000 / 正文 ≤20MB / 索引 ≤64MB / 单段 ≤4000 字）、命中返回 href+spine+段号+前后文；`app.py:259` 暴露 `/api/reader/search`，`app.py:936` 调用，**`_test/test-search-bookmarks.py:189/194` 有专项测试**。**Tauri 链路完全没接** | 「无全文搜索」只对 Tauri 前端成立，**对后端资产不成立**；且它已给出「命中→DOM Range 高亮」的完整设计（见下） |
-| F7 | 两端能力对等 | **不对等**：两端共用同一份 `progress.json` / `bookmarks.json` / `annotations.json`（`kindle/reader.py:42-45`、`desktop/services.py:266/274`），但**写入互不兼容的定位串**——Tk 写 `kb:href:para:char`（`epubdoc.py:159-160`），Tauri 写 foliate CFI（`useMarks.ts:80` `v.getCFI(...)`）。**口径（团长拍板）：不是推翻「定位串体系归一」决策，而是那个决策的代价必须被显式处理**——D1 决策仍是 CFI 主体系 / `kb:` 遗留 / 不迁移 / 不统一体系。<br>**失效清单（范围仅 EPUB，不丢数据）**：<br>· **① Tauri CFI 进度 → Tk 打开时静默归零**（`reader.py:535` → `:539` `self.chapter, self.para = 0, 0`，**无任何提示**）——**唯一静默失效的一条**；<br>· **② Tk `kb:` 书签/笔记 → Tauri 点不动且无兜底**（`useMarks.ts:115` `jumpTo` 只 `goTo(cfi)`）——**进度那路 Tauri 侧已有兜底**（`useReaderRuntime.ts:133-160`），缺的只有书签/笔记这一路；<br>· ③ 附：**Tauri CFI 书签在 Tk 点不动 → 显式报错**「这个书签的定位已失效」（`reader.py:1063`），**不丢数据**，该方向定级中低；<br>· **Tauri 写的数据 Tauri 读得动**（foliate `goTo()` 接受标准 CFI）——**这不是问题**；<br>· **范围仅 EPUB**：Tauri 直读 MOBI 的书在 Tk 版连书都打不开，不构成「书签失效」场景；<br>· **不是「进度互相覆盖」**：`kindle/reader.py:664 save_progress` 按 key 存单条记录，同 key 后写覆盖先写是正常场景，progress.json 按 key 分记录并存、不是互相污染；<br>· **但 lansync 的 LWW 合并会主动破坏另一端的串**（`lansync.py:71 merge_progress` 整条记录含 cfi 按 at 取新）；<br>· **实测已混存**：`progress.json` 20 条 = 13 条 CFI + 7 条 `kb:` | **P0-f「跨形态定位串互通（双向兜底 + 双向提示）」**——**半数场景失效且无提示**，但**不丢数据**；属「**静默损坏用户数据**」，按团长确立的严重性判据列 P0（编号与 PM 路线图统一；其 F-21 收敛治理 P1 对应本报告的 F-22） |
+| F7 | 两端能力对等 | **不对等**：两端共用同一份 `progress.json` / `bookmarks.json` / `annotations.json`（`kindle/reader.py:42-45`、`desktop/services.py:266/274`），但**写入互不兼容的定位串**——Tk 写 `kb:href:para:char`（`epubdoc.py:159-160`），Tauri 写 foliate CFI（`useMarks.ts:80` `v.getCFI(...)`）。**口径（团长拍板）：不是推翻「定位串体系归一」决策，而是那个决策的代价必须被显式处理**——D1 决策仍是 CFI 主体系 / `kb:` 遗留 / 不迁移 / 不统一体系。<br>**失效清单（范围仅 EPUB，不丢数据）**：<br>· **① Tauri CFI 进度 → Tk 打开时静默归零**（`reader.py:535` → `:539` `self.chapter, self.para = 0, 0`，**无任何提示**）——**唯一静默失效的一条**；<br>· **② Tk `kb:` 书签/笔记 → Tauri 点不动且无兜底**（`useMarks.ts:115` `jumpTo` 只 `goTo(cfi)`）——**进度那路 Tauri 侧已有兜底**（`useReaderRuntime.ts:133-160`），缺的只有书签/笔记这一路；<br>· ③ 附：**Tauri CFI 书签在 Tk 点不动 → 显式报错**「这个书签的定位已失效」（`reader.py:1063`），**不丢数据**，该方向定级中低；<br>· **Tauri 写的数据 Tauri 读得动**（foliate `goTo()` 接受标准 CFI）——**这不是问题**；<br>· **范围仅 EPUB**：Tauri 直读 MOBI 的书在 Tk 版连书都打不开，不构成「书签失效」场景；<br>· **不是「进度互相覆盖」**：`kindle/reader.py:664 save_progress` 按 key 存单条记录，同 key 后写覆盖先写是正常场景，progress.json 按 key 分记录并存、不是互相污染；<br>· **但 lansync 的 LWW 合并会主动破坏另一端的串**（`lansync.py:71 merge_progress` 整条记录含 cfi 按 at 取新）；<br>· **实测已混存**：`progress.json` 20 条 = 13 条 CFI + 7 条 `kb:` | **P0-f「跨形态定位串互通（双向兜底 + 双向提示）」**——**半数场景失效且无提示**，但**不丢数据**；属「**静默损坏用户数据**」，按团长确立的严重性判据列 P0（编号与 PM 路线图统一；其 F-21 收敛治理 P1 对应本报告的 F-22） **【已落地 2026-12-14：P0-f 双向兜底 + 双向提示 + lansync 异格式保护】** |
 
 **这七处修正改变了四件事**：(1) P0 的实现难度整体下调，因为有可参照的同族实现与已测试的后端资产，不是从零设计；(2) 「双形态分叉」从风险条目升级为**当前最紧迫的结构性风险**，且**功能漂移是已经发生的事实**（见 1.6 风险 3）；(3) 差距表必须按双形态标注，不能只写「我们有/我们无」；(4) 全文搜索的技术路线**已选型**（见 1.4 P0-c）。
 
@@ -87,7 +94,7 @@
 | 能力项 | KOReader | Kindle Bridge | 判定 |
 |---|---|---|---|
 | 目录树 | ✅ | ✅ TocTree 可折叠、点击跳转、当前项高亮 / ✅ | 追平 |
-| **书内全文搜索** | ✅（形态待验证） | **✅ Tk 版已有（已核实）**：`desktop/ui/pages/reader.py:355-369` 搜索标签页（输入框 + 「查找」按钮 + 命中/章节两列结果树）+ `:1069 search_book()` 调 `desktop/epubdoc.py` 的 `EpubDocument.search()`（纯标准库 EPUB→段落/目录/搜索），定位串 `kb:href:para:char`，**只覆盖 EPUB 文本层** / **❌ Tauri 版完全没有** | **追平（P0-c）** |
+| **书内全文搜索** | ✅（形态待验证） | **✅ Tk 版已有（已核实）**：`desktop/ui/pages/reader.py:355-369` 搜索标签页（输入框 + 「查找」按钮 + 命中/章节两列结果树）+ `:1069 search_book()` 调 `desktop/epubdoc.py` 的 `EpubDocument.search()`（纯标准库 EPUB→段落/目录/搜索），定位串 `kb:href:para:char`，**只覆盖 EPUB 文本层** / **❌ Tauri 版完全没有** | **追平（P0-c）** **【已落地 2026-12-02：Tauri 侧 F-01 已接入，此「❌ Tauri 版完全没有」为历史快照】** |
 | 搜索的**命中完整度** | ✅ 全量列出（Page Browser/全文搜索） | **形态限定**：⚠️ **仅 Tk 版落后 KOReader 一档**——Tk 版每段只报一个命中（`epubdoc.py:439` `pos = low.find(q)` 取首次出现，一段内同词出现三次只报一条）；**Tauri 版不落后、反而更强**——foliate `search.js` 是**全量 yield**（同段多次全部列出）+ `Intl.Segmenter` 分词 + 可配 `matchCase`/`matchDiacritics`/`matchWholeWords**，**按 foliate 更强语义对齐，不是与 Tk 对齐** | **Tk 版专属**（P1，随 P0-c 一并修；**Tauri 侧不需修——按 foliate 语义保持此优势**） |
 | 用户自建 TOC 章节 | ✅（Page Browser 内建） | ❌ 只能对诗词合集自动生成两级 | P2 |
 | **Book Map（全书鸟瞰）** | ✅ 含已读/书签/高亮/笔记/历史位置/每页停留时长 | ❌ / ❌ | **追平（P1）** |
@@ -101,8 +108,8 @@
 |---|---|---|---|
 | 书签 | ✅ | ✅ cfi+章节+摘录预览 / ✅ | 追平 |
 | 纯文本笔记 | ✅ | ✅（Tk：选区「加入标注」）/ ✅（Tauri：选区文本+cfi+章节） | 追平 |
-| **选区高亮（含颜色）** | ✅ 多色高亮样式 | ❌ / ❌ **两种形态都只有纯文本，没有正文高亮层**（已验证：Tk 版 `_highlight_toc()`（reader.py:885）只把当前章在**目录**里加粗，是目录定位反馈，不是正文高亮；Tk 全文只有 `toc_tree` 的 current/sub 与 `para_start` 三个 tag，无选区高亮 tag） | **追平（P0-a）** |
-| 跨页长高亮 | ✅ | ❌ / ❌ | 追平（并入 P0-a，不单独计工作量） |
+| **选区高亮（含颜色）** | ✅ 多色高亮样式 | ❌ / ❌ **两种形态都只有纯文本，没有正文高亮层**（已验证：Tk 版 `_highlight_toc()`（reader.py:885）只把当前章在**目录**里加粗，是目录定位反馈，不是正文高亮；Tk 全文只有 `toc_tree` 的 current/sub 与 `para_start` 三个 tag，无选区高亮 tag） | **追平（P0-a）** **【已落地 2026-12-03：仅 Tauri 侧 F-02；Tk 侧仍无正文高亮层，属部分追平】** |
+| 跨页长高亮 | ✅ | ❌ / ❌ | 追平（并入 P0-a，不单独计工作量） **【已落地 2026-12-03：仅 Tauri 侧，同 P0-a】** |
 | 高亮样式管理 | ✅ | ❌ / ❌ | P1 |
 | 笔记 marker 锚点图标 | ✅ | ❌ / ❌ | P2 |
 
@@ -110,12 +117,14 @@
 
 | 能力项 | KOReader | Kindle Bridge | 判定 |
 |---|---|---|---|
-| 标注导出 TXT/MD/HTML/JSON | ✅ | ❌ **自产标注导不出**。**导出器与 UI 已有**（`exporter.py` 有 `highlights_markdown/csv/json/weread_text`；Tk export.py 有「标注 Markdown 合集/CSV/JSON」菜单），**但 `services.collect()` 的 highlights 数据源是 `device.clippings`（Kindle 导入的 clippings），不含 `annotations.json` 自产标注** | **追平（P0-b，难度低）** |
+| 标注导出 TXT/MD/HTML/JSON | ✅ | ❌ **自产标注导不出**。**导出器与 UI 已有**（`exporter.py` 有 `highlights_markdown/csv/json/weread_text`；Tk export.py 有「标注 Markdown 合集/CSV/JSON」菜单），**但 `services.collect()` 的 highlights 数据源是 `device.clippings`（Kindle 导入的 clippings），不含 `annotations.json` 自产标注** | **追平（P0-b，难度低）** **【已落地 2026-12-14：F-03，三格式 + 前后文 + 原生保存对话框】** |
 | 导出到第三方笔记（Joplin/Readwise/Memos/Flomo/XMNote） | ✅ 插件 | ❌ / ❌ | P2 |
 | 生词本导出 Anki | ⚠️ 清单未列 | ✅ Markdown/CSV/JSON/Anki / ✅（Tools 页有导出入口） | **差异化** |
 | 书库导出 | ⚠️ 清单未列 | ✅ Markdown/CSV/JSON（`export.books`）/ ✅（Tools 页） | **差异化** |
 
 > **P0-b 的关键结论**：这不是「从零做导出」，而是**已有导出器 + 已有 UI，缺一个数据源接线**。`collect()` 里把 `annotations.json`（kb_core 已有 annotation.add/list/remove）并进 `highlights.groups`，导出立刻可用。这是全表投入产出比最高的一项。
+>
+> **【已落地 2026-12-14：F-03】** 实际实现走 `kindle/exporter.py` 三个纯函数 + 四层链路 + Rust `save_text_file` 原生保存对话框（Tk 侧同步加导出入口），而非直接改 `collect()`；md/csv/json 三格式含前后文，真机五项验证通过。
 
 #### G. 词典
 
