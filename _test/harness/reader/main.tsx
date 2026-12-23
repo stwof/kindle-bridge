@@ -12,17 +12,60 @@ const FAKE_META = {
 };
 
 // --- 顶掉 Tauri IPC ---
-const realFetch = window.fetch.bind(window);
+// F-06 划词工具条要验证四个动作的调用链，把调用记录到 __f06Calls 供 CDP 读取。
+const f06Calls: any[] = [];
+(window as any).__f06Calls = f06Calls;
+let annotSeq = 0;
+// F-07 验收专用：?seed=f07 时预置书签/高亮/笔记三类样本；
+// 不带该参数时保持空库，不影响 F-06 的划词去重与计数断言。
+const SEEDED = location.search.includes("seed=f07");
+const SEED_BOOKMARKS = SEEDED ? [
+  { id: "bm-1", cfi: "epubcfi(/6/2[chap01]!/4/2/2)", chapter: "第一章",
+    excerpt: "星夜书签", note: "", created_at: 1700000000, updated_at: 1700000000 },
+  { id: "bm-2", cfi: "epubcfi(/6/4[ chap02]!/4/2/2)", chapter: "第二章",
+    excerpt: "晨光书签", note: "", created_at: 1700000100, updated_at: 1700000100 },
+] : [];
+const annots: any[] = SEEDED ? [
+  { id: "an-1", text: "高亮片段：书中自有黄金屋", cfi: "epubcfi(/6/2[chap01]!/4/2,4)",
+    chapter: "第一章", note: "", color: "#fde68a", style: "highlight", at: 1700000200 },
+  { id: "an-2", text: "笔记片段：读后有感", cfi: "epubcfi(/6/4[chap02]!/4/2,4)",
+    chapter: "第二章", note: "这段值得回头再看", color: "#fde68a", style: "highlight", at: 1700000300 },
+] : [];
+
 (window as any).__TAURI_INTERNALS__ = {
   invoke: async (cmd: string, args: any) => {
     if (cmd === "core_call") {
       const m = args?.method;
+      const p = args?.params || {};
       if (m === "book.meta") return FAKE_META;
-      if (m === "bookmark.list") return [];
-      if (m === "annotation.list") return [];
+      if (m === "bookmark.list") return SEED_BOOKMARKS.slice();
+      if (m === "annotation.list") return annots.slice();
+      if (m === "annotation.add") {
+        f06Calls.push({ method: m, text: p.text, cfi: p.cfi, pre: p.pre, post: p.post });
+        const item = {
+          id: `a-${++annotSeq}`, text: p.text, cfi: p.cfi,
+          chapter: p.chapter, color: p.color, style: p.style,
+          pre: p.pre, post: p.post, at: Date.now(),
+        };
+        annots.push(item);
+        return { ok: true, item };
+      }
+      if (m === "annotation.remove") {
+        f06Calls.push({ method: m, id: p.id });
+        const i = annots.findIndex((a) => a.id === p.id);
+        if (i >= 0) annots.splice(i, 1);
+        return { ok: true };
+      }
       if (m === "progress.set") return { ok: true };
       if (m === "shelf.list") return [];
-      if (m === "dict.lookup") return { found: false, word: "" };
+      if (m === "dict.lookup") {
+        f06Calls.push({ method: m, word: p.word });
+        return { found: true, word: p.word, definition: "测试释义" };
+      }
+      if (m === "tts.synth") {
+        f06Calls.push({ method: m, text: p.text });
+        return { ok: true, name: "f06-test.wav", duration: 1.0 };
+      }
       return {};
     }
     if (cmd === "ensure_book") return { ok: true, converted: false, cached: true };
@@ -33,6 +76,12 @@ const realFetch = window.fetch.bind(window);
   unregisterCallback: () => {},
   convertFileSrc: (p: string) => p,
 };
+
+// 剪贴板也记进 __f06Calls（headless WebView 下权限不稳定，不依赖真实系统剪贴板）
+Object.defineProperty(navigator, "clipboard", {
+  configurable: true,
+  value: { writeText: async (text: string) => { f06Calls.push({ method: "clipboard.writeText", text }); } },
+});
 
 // foliate 用 http://kb.localhost/book/<key> 取书，把它转到本地测试服务器
 const origFetch = window.fetch;

@@ -153,6 +153,10 @@ NODE_TESTS = [
     ("高亮500+压测", ["f02-stress.mjs", "--quick"], 300),
     # P0-f 跨形态定位串：Tauri 侧 kb: 书签跳转（真实 Edge + CDP）
     ("P0-f书签(浏览器实测)", ["p0f-verify.mjs"], 300),
+    # F-06 划词浮动工具条：真实 Edge + CDP
+    ("划词工具条(浏览器实测)", ["f06-verify.mjs"], 300),
+    # F-07 统一标注列表 + 关键词过滤：真实 Edge + CDP
+    ("统一标注列表(浏览器实测)", ["f07-verify.mjs"], 300),
 ]
 
 

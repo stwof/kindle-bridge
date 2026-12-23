@@ -1,7 +1,7 @@
 /* F-01 Reader 级验证：跑真实的 Reader 组件（真实三段式侧栏 + 真实 useSearch）。
  *
  * 验证 Reader.tsx 改造后的侧栏行为：
- *   - marks-tabs 是三段（书签 / 笔记 / 搜索）
+ *   - marks-tabs 是两段（F-07 起书签/高亮/笔记合并为「标注」+ 搜索）
  *   - 点「搜索」出现搜索面板，切回书签/笔记显示原列表
  *   - 书签/笔记的空态只在各自 tab 显示，不在搜索 tab 显示
  *   - 搜索面板展开时 .reader-host 的 clientWidth 恒定（正文区不收窄）
@@ -52,15 +52,15 @@ const CDP_PORT = 9328;
     if (!ready) throw new Error("Reader 未渲染");
     await new Promise((r) => setTimeout(r, 2500));
 
-    console.log("\n【1】侧栏三段式");
+    console.log("\n【1】侧栏两段式（F-07 统一标注列表 + 搜索）");
     const tabs = await cdp.eval(`
       const t=[...document.querySelectorAll('.marks-tabs button')].map(b=>b.textContent.trim());
       return JSON.stringify(t);
     `);
     const tabArr = JSON.parse(tabs);
-    t.ok("marks-tabs 是三段", tabArr.length === 3, tabs);
-    t.ok("三段分别是 书签/笔记/搜索",
-      tabArr[0].includes("书签") && tabArr[1].includes("笔记") && tabArr[2].includes("搜索"), tabs);
+    t.ok("marks-tabs 是两段", tabArr.length === 2, tabs);
+    t.ok("两段分别是 标注/搜索",
+      tabArr[0].includes("标注") && tabArr[1].includes("搜索"), tabs);
 
     console.log("\n【2】正文区宽度恒定（搜索面板展开前后）");
     const w0 = await cdp.eval("const h=document.querySelector('.reader-host'); return h ? h.clientWidth : -1");
@@ -82,9 +82,9 @@ const CDP_PORT = 9328;
     t.ok("搜索 tab 显示搜索面板", ps.hasPanel, panelState);
     t.ok("搜索 tab 不显示书签/笔记的空态", !ps.empties.some((x) => x.includes("书签") || x.includes("笔记")), panelState);
 
-    console.log("\n【4】切回书签 tab：搜索面板消失，书签空态回来");
+    console.log("\n【4】切回标注 tab：搜索面板消失，统一列表空态回来");
     await cdp.eval(`
-      const b=[...document.querySelectorAll('.marks-tabs button')].find(x=>x.textContent.includes('书签'));
+      const b=[...document.querySelectorAll('.marks-tabs button')].find(x=>x.textContent.includes('标注'));
       b.click(); return 1;
     `);
     await new Promise((r) => setTimeout(r, 500));
@@ -94,8 +94,8 @@ const CDP_PORT = 9328;
       return JSON.stringify({ hasPanel, empties });
     `);
     const bk = JSON.parse(back);
-    t.ok("切回书签后搜索面板消失", !bk.hasPanel, back);
-    t.ok("书签 tab 显示自己的空态", bk.empties.some((x) => x.includes("书签")), back);
+    t.ok("切回标注后搜索面板消失", !bk.hasPanel, back);
+    t.ok("标注 tab 显示自己的空态", bk.empties.some((x) => x.includes("书签")), back);
 
     console.log("\n【5】搜索 tab 里真能搜出结果");
     await cdp.eval(`
