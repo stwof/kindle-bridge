@@ -55,7 +55,7 @@
 | F-08 | 历史位置回跳 + 固定页 pin | 导航 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`progress.json` 扩展 history/pin + `HistoryPanel.tsx`，跨书 pin 保留并可跳转，浏览器实测 25/0 含 F-12） | F-00 |
 | F-09 | EPUB 脚注/尾注跳转 | 导航 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`useFootnotes.ts` + `FootnoteOverlay.tsx`，foliate `FootnoteHandler` 弹层 + 返回引用处，浏览器实测 24/0 含 F-10） | foliate `footnotes.js` |
 | F-10 | 内嵌图片点击放大 | 导航 | P1 | 1–2 | ✅ **已完成**（2026-12-23，`useImageZoom.ts` + `ImageZoomOverlay.tsx`，25%–400% 缩放 + Esc 关闭位置不变，浏览器实测 24/0 含 F-09） | **自研**（原表依赖 `quote-image.js` 系勘误，见下） |
-| F-11 | Book Map / Page Browser 缩略图浏览 | 导航 | P1 | 5–8 | ❌ | 离屏渲染缓存层 |
+| F-11 | Book Map / Page Browser 缩略图浏览 | 导航 | P1 | 5–8 | ✅ **已完成**（2026-12-24，`lib/bookmap.ts` + `lib/thumbCache.ts` + `BookMapPanel.tsx`，300 页探针网格 ≤5s、懒加载、点击 ≤500ms 跳转、逐页停留热力，浏览器实测 17/0） | 离屏渲染缓存层（已自研落地） |
 | F-12 | 阅读统计面板（时长/页数/天趋势） | 体验 | P1 | 3–4 | ✅ **已完成**（2026-12-23，Tauri 侧 `useReadingStats.ts` 心跳 + 切书结算 + `Stats.tsx` 面板；Tk 侧沿用 `viewmix.py:162 _flush_reading_stats`，浏览器实测 25/0 含 F-08） | 无 |
 | F-13 | 局域网同步 UI（默认不监听，显式开启 + PIN） | 生态 | P1 | 3–4 | ✅ `desktop/lansync.py` 全套 + `services.lansync_*` 6 函数 | 零云开关落地 |
 | F-14 | 插件管理 UI（**对外只开放 booksource + dictionary 两个扩展点**） | 生态 | P1 | **2–3** | ✅ `desktop/plugins.py` + Tk Guide 页 | 扩展点注册表 |
@@ -756,8 +756,10 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 
 **验收取证**：`_test/f02/gen_f09_f10_probe.py` 生成含 `epub:type=noteref` + 内嵌 PNG 的最小 EPUB，`_test/f09-f10-verify.mjs` 在真实 Edge + CDP 下跑 24 项全过（含普通书不受影响与全程零未捕获异常）。
 
-**F-11 Book Map / Page Browser 缩略图浏览**（5–8 人日）
+**F-11 Book Map / Page Browser 缩略图浏览**（5–8 人日）✅ 已落地（2026-12-24）
 做什么：全书缩略图网格 + 点击跳转 + 每页停留时长可视化。为什么这个优先级：KOReader 的招牌能力，也是我们做阅读统计的数据基础（见 F-12），但需要离屏渲染 + 缓存层，大书成本高，故放 P1 后段。验收：300 页的书缩略图网格 **≤ 5s 渲染完成**；点击任一缩略图 500ms 内跳到该页；缩略图按需懒加载（滚动到才渲染），不一次性渲染全书。
+
+> **落地要点**：没有用逐节离屏 iframe 真分页（300 页会反复 load/render，且已踩过 iframe 卸载竞态），改为 `lib/bookmap.ts` 离屏 `book.sections[i].createDocument()` 纯内存解析 + 按真实单页容量校准的逻辑分页，页首文本节点经 `view.getCFI()` 生成与 foliate 同源的 CFI，点击直接 `view.goTo(cfi)`。`lib/thumbCache.ts` 用离屏 `<canvas>` 绘制书页微缩图（真实页首文字 + 排版条纹），LRU 160 张、主题签名失效；`BookMapPanel.tsx` 用 `IntersectionObserver` 按可见区懒加载，300 页网格 DOM 初始化 <100ms、初始仅绘制 <100 张。停留时长按「翻页结算上一页」写 `reading-stats.json` 保留键 `_pages`（不污染 `stats_of` / `stats_overview`），打开书页地图后开始逐页计时，面板以热力条可视化。实测 `_test/test-bookmap.py` 4/0 + `_test/f11-verify.mjs` 17/0（300 页探针 EPUB，真实 Edge + CDP）。
 
 **F-12 阅读统计面板**（3–4 人日）✅ 已落地（2026-12-23）
 做什么：阅读时长/页数/每日趋势/本本统计。Tk 版已有采集（`viewmix.py:162 _flush_reading_stats` → `reading-stats.json`）与 `services.reading_stats(key)`，Tauri 版缺采集埋点也缺 UI。为什么这个优先级：采集埋点要先做（阅读时定时上报），有前置依赖；价值中等但 Tk 已有，做完顺带能给 F-11 提供停留时长数据。验收：连续阅读 5 分钟后统计面板时长误差 ≤1 分钟；切书时结算并写入；「有效阅读」判定与 Tk 一致（≥30s 才计一次会话）。
@@ -943,7 +945,7 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 - 一句话：**从「能用」变成「顺手」，并第一次有了「插件生态」和「跨设备」这两个扩展口子。**
 
 **这批的共同前置依赖**
-1. F-11 需要一套**离屏渲染 + 缩略图缓存层**（Canvas 或 foliate 离屏 iframe），这是本批最硬的技术前置，建议单独拆 2–3 人日先做缓存层再接 UI。
+1. F-11 需要一套**离屏渲染 + 缩略图缓存层**（Canvas 或 foliate 离屏 iframe），这是本批最硬的技术前置，建议单独拆 2–3 人日先做缓存层再接 UI。**【已落地 2026-12-24】** `lib/bookmap.ts` 离屏 `createDocument()` 页索引 + `lib/thumbCache.ts` 离屏 Canvas/LRU 缓存层已实现，未采用离屏 iframe 方案（见 F-11 落地要点）。
 2. F-12 需要**采集埋点**先行（阅读时定时上报、离开时结算），参照 `viewmix.py:162` 的 flush 语义。**【已落地 2026-12-23】** `useReadingStats.ts` + `add_reading_time` 心跳/结算口径已实现，F-12 无需等待 F-11。
 3. F-13/F-14 需要**零云开关的统一落地规范**：默认关闭、显式开启、PIN 鉴权、UI 上写清网络影响面（这个规范要先定，两个功能共用）。
 4. F-14 需要**扩展点注册表**在前端侧与 `desktop/plugins.py` 对齐：按已拍板的收窄，**对外只暴露 booksource + dictionary 两个**，theme/format 保留协议位但不在面板出现。**不能出现「后端认、前端不认」的扩展点**，也不能出现反向（前端露出后端不认的 kind）。
