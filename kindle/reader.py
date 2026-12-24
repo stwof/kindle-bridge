@@ -51,6 +51,7 @@ _CHUNK_PARAS = 260                        # TXT 每章多少段（切太碎目�
 _KEY_RE = re.compile(r"^[0-9a-f]{16}$")
 HISTORY_LIMIT = 20                        # F-08：单本最近位置最多保留条数
 _DAILY_KEY = "_daily"                     # F-12：reading-stats.json 的全局每日趋势保留键
+_PAGES_KEY = "_pages"                     # F-11：每页停留时长（reading-stats.json 保留键）
 
 _lock = threading.Lock()
 _INDEX: dict[str, str] = {}               # key -> 绝对路径（见 resolve_path）
@@ -817,7 +818,7 @@ def stats_overview(days: int = 14, title_of=None) -> dict:
     total = {"seconds": 0.0, "pages": 0, "sessions": 0}
     books = []
     for key, rec in data.items():
-        if not isinstance(rec, dict) or key == _DAILY_KEY:
+        if not isinstance(rec, dict) or key in (_DAILY_KEY, _PAGES_KEY):
             continue
         secs = round(float(rec.get("seconds") or 0), 1)
         pgs = int(rec.get("pages") or 0)
@@ -852,6 +853,52 @@ def stats_overview(days: int = 14, title_of=None) -> dict:
             "sessions": int(d.get("sessions") or 0),
         })
     return {"total": total, "daily": trend, "books": books}
+
+
+def page_dwell_of(key: str) -> dict:
+    """F-11：取某本书的每页停留时长（页序字符串 -> 秒）。"""
+    if not (key or "").strip():
+        return {}
+    pages = _read_json(STATS_PATH).get(_PAGES_KEY) or {}
+    rec = pages.get(key) if isinstance(pages, dict) else None
+    return {str(k): round(float(v or 0), 1) for k, v in (rec or {}).items()
+            if isinstance(v, (int, float))}
+
+
+def add_page_dwell(key: str, page: int, seconds: float) -> dict:
+    """F-11：累加某一页的停留时长，供 Book Map 热力着色。
+
+    存在 reading-stats.json 的保留键 `_pages` 下，与 `_daily` 一样不会被
+    stats_overview 当成一本书，也不影响 stats_of(key) 的旧口径。
+    页序上限 20000、单次上报上限 3600s、单页累计上限 86400s，防止异常输入膨胀。
+    """
+    if not (key or "").strip():
+        return {"ok": False, "error": "无效的书目标识"}
+    try:
+        page = int(page)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "无效的页码"}
+    if page < 0 or page > 20000:
+        return {"ok": False, "error": "页码越界"}
+    secs = max(0.0, min(3600.0, float(seconds or 0)))
+    if secs < 0.1:
+        return {"ok": True, "skipped": True}
+    with _lock:
+        data = _read_json(STATS_PATH)
+        pages = data.get(_PAGES_KEY) or {}
+        if not isinstance(pages, dict):
+            pages = {}
+        rec = pages.get(key) or {}
+        if not isinstance(rec, dict):
+            rec = {}
+        pk = str(page)
+        cur = round(min(86400.0, float(rec.get(pk) or 0) + secs), 1)
+        rec[pk] = cur
+        pages[key] = rec
+        data[_PAGES_KEY] = pages
+        if not _write_json(STATS_PATH, data):
+            return {"ok": False, "error": "写不进书架目录，检查磁盘权限"}
+    return {"ok": True, "page": page, "seconds": cur}
 
 
 def load_annots() -> dict:

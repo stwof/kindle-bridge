@@ -109,6 +109,13 @@ export const api = {
     coreCall<{ seconds?: number; pages?: number; sessions?: number }>("stats.get", { key }),
   statsOverview: (days = 14) =>
     coreCall<StatsOverview>("stats.overview", { days }),
+  /** F-11：每页停留时长（Book Map 热力着色） */
+  statsPageDwell: (key: string, page: number, seconds: number) =>
+    coreCall<{ ok: boolean; skipped?: boolean; page?: number; seconds?: number }>(
+      "stats.pageDwell", { key, page, seconds },
+    ),
+  statsPageDwellGet: (key: string) =>
+    coreCall<Record<string, number>>("stats.pageDwellGet", { key }),
   ensure: (key: string) => rustCall<EnsureResult>("ensure_book", { key }),
   bookmarks: (key: string) => coreCall<Bookmark[]>("bookmark.list", { key }),
   addBookmark: (key: string, cfi: string, chapter: string, excerpt: string) =>

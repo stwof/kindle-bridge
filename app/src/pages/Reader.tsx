@@ -24,6 +24,8 @@ import ImageZoomOverlay from "./reader/ImageZoomOverlay";
 import { useReadHistory } from "./reader/useReadHistory";
 import HistoryPanel from "./reader/HistoryPanel";
 import { useReadingStats } from "./reader/useReadingStats";
+import { useBookMap } from "./reader/useBookMap";
+import BookMapPanel from "./reader/BookMapPanel";
 
 type BookRef = { key: string; title: string };
 
@@ -119,6 +121,8 @@ export default function Reader({ book }: { book: BookRef }) {
     highlightReplayRef.current?.();
   });
   const viewport = useReaderViewport(hostRef, viewRef);
+  // F-11：Book Map 页索引 + 停留时长 + 跳转（首次打开面板时才构建索引）
+  const bookMap = useBookMap(book.key, viewRef, prefs.prefs, setMarksMsg);
   // 高亮层：颜色/样式跟着阅读设置走
   const highlights = useHighlights(
     book.key,
@@ -178,7 +182,10 @@ export default function Reader({ book }: { book: BookRef }) {
     onStatus: setStatus,
     onError: setError,
     onMeta: setMeta,
-    onPercent: setPercent,
+    onPercent: (p) => {
+      setPercent(p);
+      bookMap.onRelocated(p / 100);
+    },
     onSaved: setSavedAt,
     onRuntime: (r) => {
       setRt(r);
@@ -252,6 +259,13 @@ export default function Reader({ book }: { book: BookRef }) {
               title="下一页（→ / PageDown / 空格）"
             >
               下一页 ›
+            </button>
+            <button
+              className="mini"
+              onClick={(e) => { e.currentTarget.blur(); bookMap.toggleMap(); }}
+              title="全书缩略图与停留时长（Book Map）"
+            >
+              ▦ 书页地图
             </button>
             <button
               className="mini"
@@ -441,6 +455,18 @@ export default function Reader({ book }: { book: BookRef }) {
           zoom={imageZoom.zoom}
           setZoom={imageZoom.setZoom}
           onClose={imageZoom.close}
+        />
+      )}
+      {bookMap.open && (
+        <BookMapPanel
+          bookKey={book.key}
+          map={bookMap.map}
+          dwell={bookMap.dwell}
+          currentPage={bookMap.currentPage}
+          theme={bookMap.theme}
+          building={bookMap.building}
+          onJump={(p) => { void bookMap.jumpTo(p); }}
+          onClose={bookMap.closeMap}
         />
       )}
     </div>

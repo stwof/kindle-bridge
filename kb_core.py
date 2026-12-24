@@ -256,6 +256,22 @@ def m_stats_overview(params: dict) -> dict:
     )
 
 
+@method("stats.pageDwell")
+def m_stats_page_dwell(params: dict) -> dict:
+    """F-11：累加单页停留时长，供 Book Map 热力着色。"""
+    return svc.reader_mod.add_page_dwell(
+        str(params.get("key") or ""),
+        params.get("page", -1),
+        float(params.get("seconds") or 0),
+    )
+
+
+@method("stats.pageDwellGet")
+def m_stats_page_dwell_get(params: dict) -> dict:
+    """F-11：取某本书每页停留时长（页序字符串 -> 秒）。"""
+    return svc.reader_mod.page_dwell_of(str(params.get("key") or ""))
+
+
 _DOC_CACHE: dict[str, tuple[float, object]] = {}
 
 

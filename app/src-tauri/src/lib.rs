@@ -37,6 +37,8 @@ const METHODS: &[(&str, u64)] = &[
     ("stats.add", 20),
     ("stats.get", 20),
     ("stats.overview", 20),
+    ("stats.pageDwell", 20),
+    ("stats.pageDwellGet", 20),
     ("bookmark.list", 20),
     ("bookmark.add", 20),
     ("bookmark.remove", 20),
