@@ -20,6 +20,12 @@ const f08Calls: any[] = [];
 (window as any).__f08Calls = f08Calls;
 const f12Calls: any[] = [];
 (window as any).__f12Calls = f12Calls;
+const f11Calls: any[] = [];
+(window as any).__f11Calls = f11Calls;
+const dwellStore: Record<string, Record<string, number>> = {};
+if (location.search.includes("seed=f11dwell")) {
+  dwellStore[KEY] = { "0": 42, "1": 18, "4": 95, "12": 60 };
+}
 let annotSeq = 0;
 // F-08/F-12 验收专用内存库（按书 key 存，切书后仍保留）
 const HISTORY_LIMIT = 20;
@@ -115,6 +121,16 @@ const annots: any[] = SEEDED ? [
         return { ok: true, stats: cur, daily: d };
       }
       if (m === "stats.get") return statsStore[p.key] || {};
+      // F-11：每页停留时长
+      if (m === "stats.pageDwell") {
+        f11Calls.push({ ...p });
+        const rec = dwellStore[p.key] || {};
+        const pk = String(p.page);
+        rec[pk] = Math.round(((rec[pk] || 0) + (Number(p.seconds) || 0)) * 10) / 10;
+        dwellStore[p.key] = rec;
+        return { ok: true, page: p.page, seconds: rec[pk] };
+      }
+      if (m === "stats.pageDwellGet") return dwellStore[p.key] || {};
       if (m === "stats.overview") {
         const total = { seconds: 0, pages: 0, sessions: 0 };
         const books = Object.entries(statsStore).map(([key, s]) => {
@@ -177,8 +193,10 @@ Object.defineProperty(navigator, "clipboard", {
 
 // foliate 用 http://kb.localhost/book/<key> 取书，把它转到本地测试服务器。
 // 默认 /probe-book.epub；?fixture=plain 时切到普通书（验 F-09/F-10 无脚注无图不受影响）。
-const FIXTURE = location.search.includes("fixture=plain")
-  ? "/plain-book.epub" : "/probe-book.epub";
+const FIXTURE = location.search.includes("fixture=f11")
+  ? "/probe-f11-300p.epub"
+  : location.search.includes("fixture=plain")
+    ? "/plain-book.epub" : "/probe-book.epub";
 const origFetch = window.fetch;
 window.fetch = ((input: any, init?: any) => {
   const url = typeof input === "string" ? input : input?.url || "";

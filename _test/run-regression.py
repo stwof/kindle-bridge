@@ -100,6 +100,7 @@ PY_TESTS = [
     # ⚠️ 必须用项目虚拟环境（系统 Python 没装 ttkbootstrap）→ 见下方 py_for()
     ("P0-f界面层", ["test-p0f-ui.py"]),
     ("历史位置与阅读统计", ["test-history-stats.py"]),
+    ("Book Map每页停留", ["test-bookmap.py"]),
     ("阅读器增强(搜索/书签)", ["test-search-bookmarks.py"]),
     ("桌面版(内核/界面)", ["test-desktop.py"]),
     ("UI组件库", ["test-components.py"]),
@@ -162,6 +163,8 @@ NODE_TESTS = [
     ("脚注与图片放大(浏览器实测)", ["f09-f10-verify.mjs"], 300),
     # F-08 历史位置回跳 + pin / F-12 阅读统计面板：真实 Edge + CDP
     ("历史位置与阅读统计(浏览器实测)", ["f08-f12-verify.mjs"], 300),
+    # F-11 Book Map 缩略图网格：300 页探针 EPUB + 真实 Edge + CDP
+    ("书页地图(浏览器实测)", ["f11-verify.mjs"], 300),
 ]
 
 
