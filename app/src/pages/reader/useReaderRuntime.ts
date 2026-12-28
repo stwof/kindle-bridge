@@ -7,7 +7,8 @@ import type { RefObject, MutableRefObject } from "react";
 // 注册 <foliate-view> 自定义元素：必须先于 createElement 执行
 import "foliate-js/view.js";
 import { api, bookUrl, isModernCfi, type BookMeta } from "../../lib/core";
-import { resolveKbToCfi } from "../../lib/cfi";
+import { locateLocator } from "./useLocator";
+import { locatorKind } from "../../lib/locator";
 import { takeJump } from "../../lib/jump";
 import type { Runtime } from "./types";
 import { SUPPORTED } from "./types";
@@ -138,19 +139,21 @@ export function useReaderRuntime(
         opts.onToc?.(view.book?.toc || []);
 
         // 旧 kb: 进度 → CFI。先按文本片段精确找，找不到再按百分比降级。
-        // （与书签跳转共用 resolveKbToCfi；这里允许「解析也失败时也降级」，
-        //  因为打开书时按百分比恢复总比停在开头好。回写进度是「打开时的迁移」，
-        //  所以这里显式回写；书签跳转那条链路不回写 —— 书签 ≠ 阅读进度。）
+        // （F-21：与书签/历史跳转共用 locateLocator 单一入口；这里允许
+        //  「解析也失败时也降级」，因为打开书时按百分比恢复总比停在开头好。
+        //  回写进度是「打开时的迁移」，所以这里显式回写；书签跳转那条链路不回写
+        //  —— 书签 ≠ 阅读进度。）
         let migrated: { cfi: string; kind: "exact" | "fraction"; snippet: string } | null = null;
         let migrateMs = 0;
-        if (!modernCfi && oldLoc.startsWith("kb:")) {
+        if (!modernCfi && locatorKind(oldLoc) === "kb") {
           const ts = performance.now();
           opts.onStatus("迁移旧进度…");
           try {
             const percent = Number(m.last?.percent || 0);
-            const res = await resolveKbToCfi(view, key, oldLoc, {
+            const res = await locateLocator(view, key, oldLoc, {
               fallbackFraction: Math.min(0.999, Math.max(0, percent / 100)),
               fallbackWhenUnresolved: true,
+              intent: "progress",
             });
             if (res.ok) {
               await api.saveProgress(

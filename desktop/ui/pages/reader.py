@@ -27,7 +27,7 @@ from desktop import i18n
 from desktop import logs
 from desktop import services as svc
 from desktop import theme
-from desktop.epubdoc import Chapter
+from desktop.epubdoc import Chapter, locator_format
 from desktop.ui.addbook import AddBookDialog
 from desktop.ui.base import Section
 from desktop.ui.components import (clear_tree, fit_columns, log, make_text,
@@ -42,8 +42,8 @@ from desktop.ui.utils import _fmt_size
 
 
 def _is_cfi_locator(loc: str) -> bool:
-    """判断是不是 Tauri 版（foliate）写的 CFI 定位串。"""
-    return bool(loc) and loc.startswith("epubcfi(")
+    """判断是不是 Tauri 版（foliate）写的 CFI 定位串（F-21：统一走格式判别）。"""
+    return locator_format(loc) == "cfi"
 
 
 def _normalize_percent(value) -> float:
@@ -585,35 +585,52 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
                 loc, percent=_normalize_percent(last.get("percent")))
         self.chapter, self.para = int(res.get("ci") or 0), int(res.get("para") or 0)
         if _is_cfi_locator(loc):
-            self._notify_foreign_progress(key, res, is_txt=is_txt)
+            self._notify_foreign_progress(key, res, is_txt=is_txt, loc=loc)
         self._select_cover(key)
         self._start_reading_session(key)
         self.render()
 
-    def _notify_foreign_progress(self, key: str, res: dict,
-                                 is_txt: bool = False) -> None:
-        """别端（Tauri 版）记录的进度：说清楚「定位到哪了 / 为什么没定位到」。
+    def _notify_locator_issue(self, kind: str, res: dict, loc: str,
+                              is_txt: bool = False, key: str = "") -> None:
+        """F-21：Tk 侧定位串降级提示的唯一映射（进度 / 书签共用）。
 
         精度上限：CFI 只能换算到「章」，段落恒为 0（桌面版的块里没有字符偏移），
         所以文案只能说「已定位到第 N 章」，不能写「精确恢复位置」。
-        同一本书同一次进程内只弹一次，翻页/切书反复触发会变成噪音。
+        进度提示同一本书同一次进程内只弹一次，翻页/切书反复触发会变成噪音。
         """
-        if key in self._notified_fallback:
-            return
-        self._notified_fallback.add(key)
+        if kind == "progress":
+            if key in self._notified_fallback:
+                return
+            self._notified_fallback.add(key)
         reason = res.get("reason")
-        if is_txt:
-            self.app.notify("此书的进度由 Tauri 版记录，"
-                            "但该书是纯文本，无法按位置恢复")
-        elif reason == "spine":
-            self.app.notify(f"此书的进度由 Tauri 版记录，"
-                            f"已定位到第 {int(res.get('ci') or 0) + 1} 章")
-        elif reason == "percent":
-            self.app.notify("此书的进度由 Tauri 版记录，已按大致位置恢复")
-        elif reason == "none":
-            # 定位不到、也没有百分比可兜底 → 只能落在开头。
-            # 必须说清楚：这是「静默归零」的反面 —— 用户得知道进度没恢复上。
-            self.app.notify("此书的进度由 Tauri 版记录，但无法定位到对应位置")
+        foreign = locator_format(loc) == "cfi"
+        chap = int(res.get("ci") or 0) + 1
+        if kind == "progress":
+            if is_txt and foreign:
+                self.app.notify("此书的进度由 Tauri 版记录，"
+                                "但该书是纯文本，无法按位置恢复")
+            elif reason == "spine":
+                self.app.notify(f"此书的进度由 Tauri 版记录，"
+                                f"已定位到第 {chap} 章")
+            elif reason == "percent":
+                self.app.notify("此书的进度由 Tauri 版记录，已按大致位置恢复")
+            elif reason == "none":
+                # 定位不到、也没有百分比可兜底 → 只能落在开头。
+                # 必须说清楚：这是「静默归零」的反面 —— 用户得知道进度没恢复上。
+                self.app.notify("此书的进度由 Tauri 版记录，但无法定位到对应位置")
+        elif foreign:
+            if reason == "spine":
+                self.app.notify(f"此书签由 Tauri 版创建，已定位到第 {chap} 章"
+                                "（精确到段请在 Tauri 版打开）")
+            else:
+                self.app.notify("此书签由 Tauri 版创建，请在 Tauri 版打开")
+        elif reason != "native":
+            self.app.notify("这个书签的定位已失效", True)
+
+    def _notify_foreign_progress(self, key: str, res: dict,
+                                 is_txt: bool = False, loc: str = "") -> None:
+        """别端（Tauri 版）记录的进度：转交统一定位提示映射。"""
+        self._notify_locator_issue("progress", res, loc, is_txt=is_txt, key=key)
 
     # ---------------- 排版 ----------------
     def render(self) -> None:
@@ -1133,18 +1150,19 @@ class ReaderSection(DictionaryMixin, SettingsMixin, ShelfMixin, ThemeMixin,
             return
         m = self.bookmarks[self.bookmark_tree.index(sel[0])]
         loc = m.get("cfi", "")
-        found = self.doc.locate(loc)
-        if not found:
-            if _is_cfi_locator(loc):
-                # Tauri 版（foliate）写的书签用的是 CFI，本版的 kb: 解析器读不了；
-                # 本版也无法把它换算成书签里的那一段（CFI 的字符偏移没有对应物）。
-                self.app.notify("此书签由 Tauri 版创建，请在 Tauri 版打开")
-            else:
-                self.app.notify("这个书签的定位已失效", True)
+        # F-21：进度与书签统一走 locate_with_reason（单处解析），
+        # CFI 书签经 spine 落到对应章，并说明精确到段需回 Tauri 版。
+        res = self.doc.locate_with_reason(loc)
+        if res.get("reason") == "native":
+            self.chapter, self.para = int(res["ci"]), int(res["para"])
+            self.page = 0
+            self.render()
             return
-        self.chapter, self.para, _ = found
-        self.page = 0
-        self.render()
+        if _is_cfi_locator(loc) and res.get("reason") == "spine":
+            self.chapter, self.para = int(res["ci"]), int(res["para"])
+            self.page = 0
+            self.render()
+        self._notify_locator_issue("bookmark", res, loc)
 
     def search_book(self) -> None:
         if not self.doc:

@@ -170,6 +170,16 @@ class Chapter:
             return None
 
 
+def locator_format(loc: str) -> str:
+    """F-21：跨端定位串格式判别（Python 侧唯一一处）。"""
+    loc = (loc or "").strip()
+    if loc.startswith("kb:"):
+        return "kb"
+    if loc.startswith("epubcfi("):
+        return "cfi"
+    return "none"
+
+
 class EpubDocument:
     """一本 EPUB 的内存表示。构造失败会抛 ValueError，调用方负责提示。"""
 

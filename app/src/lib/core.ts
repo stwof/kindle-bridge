@@ -28,6 +28,7 @@ import type {
   TtsSynth,
   TtsVoice,
 } from "./types";
+import { locatorKind } from "./locator";
 
 /**
  * 把 Rust 层的裸字符串错误分类，UI 可按 kind 决定提示方式
@@ -81,8 +82,12 @@ export const api = {
   saveProgress: (key: string, cfi: string, percent: number, chapter: string) =>
     coreCall<{ ok: boolean }>("progress.set", { key, cfi, percent, chapter }),
   kbList: () => coreCall<KbProgress[]>("progress.kbList"),
+  /** F-21 兼容别名：kb: 解析已收敛到 locatorResolve。 */
   resolve: (key: string, loc: string) =>
     coreCall<ResolveInfo>("progress.resolve", { key, loc }),
+  /** F-21：跨端定位串统一解析入口（kb: / CFI / percent）。 */
+  locatorResolve: (key: string, loc: string, percent?: number) =>
+    coreCall<ResolveInfo>("locator.resolve", { key, loc, percent }),
   /** F-08：最近位置 + 固定页 */
   historyGet: (key: string) =>
     coreCall<HistoryState>("progress.historyGet", { key }),
@@ -221,6 +226,6 @@ export const bookUrl = (key: string) =>
   `http://kb.localhost/book/${encodeURIComponent(key)}`;
 
 export const isModernCfi = (cfi?: string | null) =>
-  typeof cfi === "string" && cfi.startsWith("epubcfi(");
+  locatorKind(cfi) === "cfi";
 
 export * from "./types";

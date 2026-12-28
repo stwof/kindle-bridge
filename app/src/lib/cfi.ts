@@ -1,9 +1,9 @@
-// 旧进度迁移用的 DOM 文本定位。
+// 旧进度迁移用的 DOM 文本定位（F-21：只做 DOM/CFI 层，后端解析统一由 useLocator.ts 调用）。
 //
 // kb:<href>:<para>:<char> 里的 para 是 epubdoc 的块索引，和渲染后的 DOM
 // 不一定一一对应；所以不按索引硬算，而是拿「块内文本片段」在当前 section
 // 的纯文本里搜，再用 Range 反推 CFI。搜不到时由调用方降级到百分比定位。
-import { api, type ResolveInfo } from "./core";
+import type { ResolveInfo } from "./core";
 
 type Seg = { node: Text; start: number };
 
@@ -104,7 +104,7 @@ export type KbResolution = {
 };
 
 /**
- * 把桌面版（epubdoc）写的 kb: 定位串解析成 foliate 的 CFI。
+ * 把后端 locator.resolve 给出的正文片段落到 foliate 的 CFI（DOM 层）。
  *
  * ⚠️ 顺序不能反：foliate 的正确用法是「先 goTo(section index) 把该 section
  * 渲染出来，再在该 doc 里找 range」—— 未渲染的 section 里根本没有 doc。
@@ -118,23 +118,15 @@ export type KbResolution = {
  * @param opts.fallbackWhenUnresolved 连解析都失败时是否也降级
  *        （打开书时按百分比恢复要降级；纯文本书无法按位置恢复，不降级）
  */
-export async function resolveKbToCfi(
+export async function resolveSnippetToCfi(
   view: any,
-  key: string,
-  locator: string,
+  info: ResolveInfo | null | undefined,
   opts: { fallbackFraction?: number; fallbackWhenUnresolved?: boolean } = {},
 ): Promise<KbResolution> {
   const empty: KbResolution = {
     ok: false, cfi: "", snippet: "", href: "", chapter: "",
     index: null, reason: "", message: "",
   };
-  let info: ResolveInfo;
-  try {
-    info = await api.resolve(key, locator);
-  } catch (e) {
-    console.warn("resolve kb locator failed", e);
-    return { ...empty, reason: "failed" };
-  }
   if (!info?.ok || !info.href) {
     const reason = info?.reason || "failed";
     if (!opts.fallbackWhenUnresolved) {

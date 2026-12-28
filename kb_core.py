@@ -67,7 +67,7 @@ sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 sys.stderr.reconfigure(encoding="utf-8", newline="\n")
 
 from desktop import services as svc  # noqa: E402
-from desktop.epubdoc import Chapter  # noqa: E402
+from desktop.epubdoc import Chapter, locator_format  # noqa: E402
 
 # 测试用：把进度/书签/笔记写到临时文件，避免验收脚本改到真实数据
 _progress_override = os.environ.get("KB_PROGRESS_FILE")
@@ -324,15 +324,12 @@ def m_progress_kb_list(params: dict) -> list[dict]:
     return out
 
 
-@method("progress.resolve")
-def m_progress_resolve(params: dict) -> dict:
-    """把 kb:href:para:char 解析成「正文片段」，供前端在 DOM 里定位。
+def _resolve_kb_locator(key: str, loc: str) -> dict:
+    """kb:href:para:char → 正文片段（P0-f 单处实现，locator.resolve 与 progress.resolve 共用）。
 
     不直接算 CFI：epubdoc 的块索引与渲染后的 DOM 不一定一一对应，
     用文本片段搜索更稳，找不到时前端可降级到章节开头。
     """
-    key = str(params.get("key") or "")
-    loc = str(params.get("loc") or "")
     parsed = Chapter.parse_locator(loc)
     if not parsed:
         return {"ok": False, "reason": "not-kb-locator"}
@@ -342,11 +339,14 @@ def m_progress_resolve(params: dict) -> dict:
         doc = _doc_for(key)
     except Exception as exc:  # TXT/格式不支持：返回可判定的结果，而不是抛错
         return {"ok": False, "reason": "unsupported", "message": str(exc)}
-    chapter = next((c for c in doc.chapters if c.href == href), None)
+    ci = next((i for i, c in enumerate(doc.chapters) if c.href == href), None)
+    chapter = doc.chapters[ci] if ci is not None else None
     if chapter is None:
         base = os.path.basename(href)
-        chapter = next(
-            (c for c in doc.chapters if os.path.basename(c.href) == base), None)
+        ci = next(
+            (i for i, c in enumerate(doc.chapters)
+             if os.path.basename(c.href) == base), None)
+        chapter = doc.chapters[ci] if ci is not None else None
     if chapter is None:
         return {"ok": False, "reason": "href-not-found", "href": href}
     if not chapter.blocks:
@@ -360,6 +360,7 @@ def m_progress_resolve(params: dict) -> dict:
         snippet = text[:24].strip()
     return {
         "ok": True,
+        "ci": ci,
         "href": chapter.href,
         "chapter": chapter.title,
         "para": para,
@@ -368,6 +369,96 @@ def m_progress_resolve(params: dict) -> dict:
         "block": text[:80],
         "total_blocks": len(chapter.blocks),
     }
+
+
+def _resolve_percent(key: str, percent) -> dict:
+    """F-21：无可用定位串时按百分比兜底到章节（两端共用）。"""
+    try:
+        pct = float(percent or 0)
+    except (TypeError, ValueError):
+        pct = 0.0
+    if pct <= 0:
+        return {"ok": False, "reason": "none"}
+    try:
+        doc = _doc_for(key)
+    except Exception as exc:
+        return {"ok": False, "reason": "unsupported", "message": str(exc)}
+    found = doc.locate_by_percent(pct)
+    if not found:
+        return {"ok": False, "reason": "none"}
+    ci, para, char = found
+    ch = doc.chapters[ci]
+    text = str(ch.blocks[para].get("text") or "") if ch.blocks else ""
+    return {
+        "ok": True, "reason": "percent", "ci": ci, "href": ch.href,
+        "chapter": ch.title, "para": para, "char": char,
+        "snippet": text[:24].strip(), "block": text[:80],
+        "total_blocks": len(ch.blocks),
+    }
+
+
+@method("locator.resolve")
+def m_locator_resolve(params: dict) -> dict:
+    """F-21：跨端定位串统一解析入口。
+
+    统一收口 kb:、epubcfi(...) 与百分比兜底三种来源，返回规范结构：
+      format   —— kb / cfi / none
+      native   —— 是否为本端格式（Tauri 侧 CFI 为 true，kb: 为 false）
+      reason   —— native / spine / percent / none / 具体失败原因
+      href/chapter/ci/para/char/snippet/block —— 供 DOM 定位与文案提示使用
+
+    不直接迁移存量定位串：Tauri 侧拿 snippet 在渲染 DOM 里反推 CFI，
+    Tk 侧拿 ci/para 定位块，双方各写各的格式。
+    """
+    key = str(params.get("key") or "")
+    loc = str(params.get("loc") or "")
+    fmt = locator_format(loc)
+    if bool(params.get("legacy_kb_only")) or fmt == "kb":
+        res = _resolve_kb_locator(key, loc)
+        res.setdefault("reason", "native" if res.get("ok") else "failed")
+        res.update({"format": fmt, "native": fmt == "kb"})
+        return res
+
+    if fmt == "cfi":
+        try:
+            doc = _doc_for(key)
+        except Exception as exc:
+            return {"ok": False, "format": "cfi", "native": True,
+                    "reason": "unsupported", "message": str(exc)}
+        found = doc.locate_by_cfi(loc)
+        if found:
+            ci, para, char = found
+            ch = doc.chapters[ci]
+            text = str(ch.blocks[para].get("text") or "") if ch.blocks else ""
+            return {
+                "ok": True, "format": "cfi", "native": True, "reason": "spine",
+                "ci": ci, "href": ch.href, "chapter": ch.title,
+                "para": para, "char": char, "snippet": text[:24].strip(),
+                "block": text[:80], "total_blocks": len(ch.blocks), "cfi": loc,
+            }
+        # CFI 映射不到正文 → 有百分比就按百分比兜底，否则明确失败
+        res = _resolve_percent(key, params.get("percent"))
+        if not res.get("ok") and res.get("reason") != "unsupported":
+            res["reason"] = "spine-miss"
+        return {**res, "format": "cfi", "native": True}
+
+    res = _resolve_percent(key, params.get("percent"))
+    if not res.get("ok"):
+        # 保留 P0-f 对非法串的 not-kb-locator 口径，避免静默变成空原因
+        kb = _resolve_kb_locator(key, loc)
+        res["reason"] = "none" if not loc else (kb.get("reason") or "none")
+        res["message"] = kb.get("message") or res.get("message") or ""
+    return {**res, "format": "none", "native": False}
+
+
+@method("progress.resolve")
+def m_progress_resolve(params: dict) -> dict:
+    """兼容别名：P0-f 的 kb: 解析统一走 locator.resolve（保持原返回字段与 reason）。"""
+    return m_locator_resolve({
+        "key": str(params.get("key") or ""),
+        "loc": str(params.get("loc") or ""),
+        "legacy_kb_only": True,
+    })
 
 
 @method("book.ensure")

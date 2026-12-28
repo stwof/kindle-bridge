@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { api, type LocatorItem } from "../../lib/core";
-import { resolveKbToCfi } from "../../lib/cfi";
 import { requestJump } from "../../lib/jump";
+import { useLocator } from "./useLocator";
 
 export function useReadHistory(
   key: string,
@@ -15,6 +15,8 @@ export function useReadHistory(
   const [pin, setPin] = useState<LocatorItem | null>(null);
   const [pins, setPins] = useState<LocatorItem[]>([]);
   const lastRecordedRef = useRef<string>("");
+  // F-21：跨端定位串跳转统一收敛到 useLocator
+  const locator = useLocator(key, viewRef, onNotice);
 
   useEffect(() => {
     lastRecordedRef.current = "";
@@ -96,25 +98,8 @@ export function useReadHistory(
       location.hash = `#/read/${item.key}`;
       return;
     }
-    const v = viewRef.current;
-    if (!v) return;
-    try {
-      if (item.cfi.startsWith("kb:")) {
-        const res = await resolveKbToCfi(v, key, item.cfi);
-        if (res.ok) {
-          onNotice("已定位到文中相同段落");
-          return;
-        }
-        onNotice("此位置由 Tk 版创建，可能因书籍重排失效");
-        return;
-      }
-      await v.goTo(item.cfi);
-      onNotice("已回到该位置");
-    } catch (e) {
-      console.warn("history jump failed", e);
-      onNotice("这个位置的定位已失效");
-    }
-  }, [key, viewRef, onNotice]);
+    await locator.jumpTo(item.cfi, "history");
+  }, [key, locator]);
 
   return { history, pin, pins, refresh, record, togglePin, jumpTo };
 }

@@ -34,6 +34,7 @@ const METHODS: &[(&str, u64)] = &[
     ("progress.pins", 20),
     ("progress.kbList", 20),
     ("progress.resolve", 20),
+    ("locator.resolve", 20),
     ("stats.add", 20),
     ("stats.get", 20),
     ("stats.overview", 20),
