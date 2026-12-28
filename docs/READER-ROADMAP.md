@@ -58,7 +58,7 @@
 | F-11 | Book Map / Page Browser 缩略图浏览 | 导航 | P1 | 5–8 | ✅ **已完成**（2026-12-24，`lib/bookmap.ts` + `lib/thumbCache.ts` + `BookMapPanel.tsx`，300 页探针网格 ≤5s、懒加载、点击 ≤500ms 跳转、逐页停留热力，浏览器实测 17/0） | 离屏渲染缓存层（已自研落地） |
 | F-12 | 阅读统计面板（时长/页数/天趋势） | 体验 | P1 | 3–4 | ✅ **已完成**（2026-12-23，Tauri 侧 `useReadingStats.ts` 心跳 + 切书结算 + `Stats.tsx` 面板；Tk 侧沿用 `viewmix.py:162 _flush_reading_stats`，浏览器实测 25/0 含 F-08） | 无 |
 | F-13 | 局域网同步 UI（默认不监听，显式开启 + PIN） | 生态 | P1 | 3–4 | ✅ `desktop/lansync.py` 全套 + `services.lansync_*` 6 函数 | 零云开关落地 |
-| F-14 | 插件管理 UI（**对外只开放 booksource + dictionary 两个扩展点**） | 生态 | P1 | **2–3** | ✅ `desktop/plugins.py` + Tk Guide 页 | 扩展点注册表 |
+| F-14 | 插件管理 UI（**对外只开放 booksource + dictionary 两个扩展点**） | 生态 | P1 | **2–3** | ✅ **已完成**（2026-12-28，`Plugins.tsx` + `plugins.py` 门控与公开视图；默认关闭、显式开启、只声明不执行；后端单测 8/0 + 真实 Edge/CDP 实测 24/0 桥接真实 kb_core.py） | 扩展点注册表（已对齐） |
 | F-15 | OPDS 书库浏览 | 生态 | P2 | 3–5 | ❌ | 需外部服务器 |
 | F-16 | Wikipedia 在线查词 | 生态 | P2 | 1–2 | ❌ | 需出网 |
 | F-17 | 在线翻译（Google/Bing） | 生态 | P2 | 2–3 | ❌ | 需出网 + 凭据 |
@@ -784,6 +784,8 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 > - **`dictionary`（词典）→ 保留**：已有 quickdict + CC-CEDICT 12.5 万条 + 用户自建 StarDict，但生僻字与专业词条仍有边界，第三方词库能真实提升查词能力。
 >
 > **三条执行约束**：① **Tauri 侧面板 UI 范围随之减半**（不用为 theme/format 做配置表单）→ **工作量从 4–6 人日降到 2–3 人日**（本表已按收窄后重估）；② **Tk 版已有的 theme 插件注册机制不要删除**——收窄的是「对外可安装的扩展点」，不是内部实现；③ **theme/format 的协议位保留**，将来要开放不必改协议。
+>
+> **✅ 已落地（2026-12-28）与验收勘误**：`desktop/plugins.py` 增 `PUBLIC_KINDS = ("booksource", "dictionary")`、总开关 `gate.json`（**默认关闭**，显式开启才 `bootstrap`）、`public_view()` / `public_set_enabled()`；`kb_core.py` 注册 `plugins.list` / `plugins.gateSet` / `plugins.setEnabled`，`lib.rs` 白名单同步；前端 `lib/pluginKinds.ts` 与后端 `PUBLIC_KINDS` 严格对齐，`#/plugins` 面板展示总开关、用户插件（含错误原因）、只读内置能力、网络影响面与重启提示。原验收「启用后主题类插件立即改变阅读器配色」与已拍板收窄冲突，按拍板口径改为：**启用 booksource / dictionary 后立即注入书源与词条生效**（浏览器实测经真实 `kb_core.py` 查词命中），theme/format 用户 manifest 显示「扩展点暂未对外开放（保留协议位）」并拒绝启用。Tk 侧 `discover` / `bootstrap` / `KINDS` 完全不动，内部主题注册机制保留。实测 `_test/test-f14-plugins.py` 8/0 + `_test/f14-verify.mjs` 24/0（真实 Edge + CDP，桥接真实 sidecar 与临时插件目录，含非法 manifest 错误展示、evil.py 不执行、动态发现）。
 
 ---
 
@@ -946,14 +948,14 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 
 **做完用户能感知到什么**
 - 点脚注跳到脚注区、点图片放大看细节、误关窗口后能回到最近读过的地方、能看到「本周读了 3 小时 12 分」以及缩略图鸟瞰全书。
-- 装一个主题插件就能换掉整套阅读器配色；在设置里开一下局域网同步，另一台机器上的阅读进度能合过来（默认关闭，开启前有明确提示）。
+- 装一个书源或词典插件就能扩充可读书目与查词词表；在设置里开一下局域网同步，另一台机器上的阅读进度能合过来（默认关闭，开启前有明确提示）。
 - 一句话：**从「能用」变成「顺手」，并第一次有了「插件生态」和「跨设备」这两个扩展口子。**
 
 **这批的共同前置依赖**
 1. F-11 需要一套**离屏渲染 + 缩略图缓存层**（Canvas 或 foliate 离屏 iframe），这是本批最硬的技术前置，建议单独拆 2–3 人日先做缓存层再接 UI。**【已落地 2026-12-24】** `lib/bookmap.ts` 离屏 `createDocument()` 页索引 + `lib/thumbCache.ts` 离屏 Canvas/LRU 缓存层已实现，未采用离屏 iframe 方案（见 F-11 落地要点）。
 2. F-12 需要**采集埋点**先行（阅读时定时上报、离开时结算），参照 `viewmix.py:162` 的 flush 语义。**【已落地 2026-12-23】** `useReadingStats.ts` + `add_reading_time` 心跳/结算口径已实现，F-12 无需等待 F-11。
-3. F-13/F-14 需要**零云开关的统一落地规范**：默认关闭、显式开启、PIN 鉴权、UI 上写清网络影响面（这个规范要先定，两个功能共用）。
-4. F-14 需要**扩展点注册表**在前端侧与 `desktop/plugins.py` 对齐：按已拍板的收窄，**对外只暴露 booksource + dictionary 两个**，theme/format 保留协议位但不在面板出现。**不能出现「后端认、前端不认」的扩展点**，也不能出现反向（前端露出后端不认的 kind）。
+3. F-13/F-14 需要**零云开关的统一落地规范**：默认关闭、显式开启、PIN 鉴权、UI 上写清网络影响面（这个规范要先定，两个功能共用）。**【F-14 已落地 2026-12-28】** 插件侧以 `gate.json` 默认关闭 + 显式开启 + 面板写清「不执行代码、不监听端口、书源可能指向外部站点」落地；PIN 鉴权属 F-13 远程访问范畴（插件无网络监听入口，不适用）。
+4. F-14 需要**扩展点注册表**在前端侧与 `desktop/plugins.py` 对齐：按已拍板的收窄，**对外只暴露 booksource + dictionary 两个**，theme/format 保留协议位但不在面板出现。**不能出现「后端认、前端不认」的扩展点**，也不能出现反向（前端露出后端不认的 kind）。**【已落地 2026-12-28】** 后端 `PUBLIC_KINDS` 与前端 `PUBLIC_PLUGIN_KINDS` 双向静态断言 + 运行时 `kindsAligned()` 校验；保留协议位的合法 manifest 以「暂未对外开放（保留协议位）」错误原因展示，不作为可安装扩展点出现。
 
 ---
 
