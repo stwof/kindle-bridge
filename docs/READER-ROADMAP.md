@@ -48,7 +48,7 @@
 | F-03 | 自产标注导出（Markdown / CSV / JSON） | 标注 | **P0** | 3–4 | ✅ **已完成**（2026-12-14，`exporter.py` 三纯函数 + 四层链路 + Rust 保存对话框） | F-02 数据模型 |
 | F-04 | 阅读器内朗读（句级跟随高亮 + 自动续读 + 降级链） | 排版 | **P0** | 5–7 | ✅ `reader.py:1005 speak_page()` | F-02 高亮渲染层 + **sidecar 线程池（硬前置）** |
 | P0-f | **跨形态定位串互通缺口**（Tk 侧 CFI→spine 映射兼容读 CFI + 双向提示 + Tauri 侧 `kb:` 兜底） | 治理 | **P0** | 1–1.5 | ✅ 已完成（2026-12-14，CFI→spine 映射 + percent 两级兜底 + 双向提示 + lansync 异格式保护；44+19 测试通过） | 无（与 F-01 解耦） |
-| F-21 | 跨端定位串**收敛治理**（把 P0-f 的散落兜底抽成统一 `useLocator` + `locator.resolve`） | 治理 | P1 | 2–3 | ⚠️ 部分 | P0-f（兜底已就位，本项做收敛） |
+| F-21 | 跨端定位串**收敛治理**（把 P0-f 的散落兜底抽成统一 `useLocator` + `locator.resolve`） | 治理 | P1 | 2–3 | ✅ **已完成**（2026-12-28，`lib/locator.ts` + `useLocator.ts` + `locator.resolve` 三端单一入口，单测 10/0 + 浏览器实测 23/0） | P0-f（兜底已就位，本项做收敛） |
 | F-05 | 沉浸/专注模式 + 迷你进度条 | 体验 | P1 | 1–2 | ✅ `viewmix.py:23 toggle_immersive`、`reader.py:309 mini_map` | 无 |
 | F-06 | 划词浮动工具条（查词/高亮/朗读/复制 就地唤起） | 体验 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`useSelectionToolbar.ts` + `SelectionToolbar.tsx`，60ms 弹出 / 四动作 / 边界翻转，浏览器实测 15/0） | F-02 |
 | F-07 | 高亮 / 笔记 / 书签统一列表 + 全文检索 | 标注 | P1 | 2–3 | ✅ **已完成**（2026-12-23，`UnifiedMarks.tsx` 三类同列 + 类型标签 + 关键词过滤 + 点击跳转，浏览器实测 10/0） | F-02 |
@@ -737,9 +737,14 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 > **已落地（2026-12-23）**：`Reader.tsx` 侧栏的书签/笔记两 tab 合并为「标注」单一 tab，新增 `UnifiedMarks.tsx` 把书签、高亮、笔记三类合并按时间倒序展示，各带类型标签，关键词过滤走 `useMemo` 同步计算（书签摘录 + 高亮正文 + 笔记正文 + 章节均参与），点击任一条复用 `marks.jumpTo()` 跳转。浏览器实测 `_test/f07-verify.mjs` 10/0 通过。
 > **边界说明**：`Panels.tsx` Notes 页的设备 clippings 来自 Kindle 设备、没有 CFI 定位串，无法「点击跳转并高亮定位」，故保留独立展示；本项合流的是可跳转的书内三类标注。
 
-**F-21 跨端定位串收敛治理（技术债清理）**（2–3 人日）
+**F-21 跨端定位串收敛治理（技术债清理）**（2–3 人日）✅ 已落地（2026-12-28）
 > **编号对应**：本项在竞品对标报告（`docs/READER-BENCHMARK.md`）中编号为 **F-22（P1，批次 3）**；该报告的 **`P0-f`（P0）** 对应本报告的 **P0-f 跨形态定位串互通缺口**（两份文档主项编号已统一为 `P0-f`）。
 做什么：**P0-f（P0）已经把「兜底」做到位**（Tk 侧能读 CFI、Tauri 侧能读 `kb:`、双向提示），本项是把这些**散落在三处的降级逻辑收敛成单一入口**：抽 `useLocator.ts` 统一「拿一个 locator 跳到某处」，后端把 `kb_core.py:227 m_progress_resolve` 的解析提成一个可复用的 `@method("locator.resolve")`。为什么这个优先级：属于技术债清理，**不影响任何用户可感知的功能**（P0-f 兜底已生效），所以排 P1 批次 3。验收：全项目只有一处 locator 解析逻辑；Tk 加的书签在 Tauri 能跳、Tauri 加的书签在 Tk 能跳、7 条 `kb:` 存量记录均能恢复章节。
+>
+> **落地要点 / 验收口径修正**：
+> - 单一入口三件套：前端 `lib/locator.ts`（唯一格式判别 `locatorKind`，与 Python `desktop/epubdoc.py::locator_format` 对齐）+ `pages/reader/useLocator.ts`（唯一后端调用 `api.locatorResolve`、唯一 DOM 片段→CFI 编排、唯一提示映射 `noticeForLocator`）；后端 `kb_core.py::m_locator_resolve`（统一收口 `kb:` / `epubcfi(...)` / percent，`progress.resolve` 降为兼容别名）；Tk 侧进度与书签统一走 `EpubDocument.locate_with_reason` + `ReaderSection._notify_locator_issue`。`useMarks` / `useReadHistory` / `useReaderRuntime` 三处调用全部收敛，`lib/cfi.ts` 只保留纯 DOM/CFI 工具。
+> - **验收口径勘误（沿用 P0-f 实测结论，不夸大）**：① 7 条 `kb:` 存量记录并非「均能恢复章节」——实测 2 条可恢复、3 条 TXT `unsupported`、2 条 `href-not-found`，F-21 的验收口径改为「**全部不静默失败**：可恢复的恢复到正确章节，不可恢复的按原因区分提示」；② Tauri 写的 CFI 书签在 Tk 侧经 spine 落到**对应章**（段级字符偏移无对应物），并提示「精确到段请在 Tauri 版打开」，仍不回写 `progress.json`、不迁移存量。
+> - 静态不变量写入 `_test/test-f21-locator.py`：前端只许 1 处 `startsWith("kb:")` / 1 处 `api.locatorResolve` / 1 处 `"locator.resolve"`；Python sidecar 不得重复 CFI 正则。实测 `_test/test-f21-locator.py` 10/0 + `_test/f21-verify.mjs` 23/0（真实 Edge + CDP，三处调用收敛、CFI 直跳不触后端、失败原因分流、percent 透传）。
 
 **F-08 历史位置回跳 + 固定页 pin**（2–3 人日）✅ 已落地（2026-12-23）
 做什么：记录最近 N 个阅读位置（去重），提供「最近位置」列表；允许把当前页 pin 住固定。为什么这个优先级：进度只存「最后一次」，换设备或误关窗口就丢了上下文；后端 `progress.json` 结构可扩展，成本低。验收：连续阅读产生 ≥3 条历史；点击历史项 300ms 内跳回；pin 的页在切书后仍存在且可跳转。
@@ -935,7 +940,7 @@ Tk 的 blocks（blocks 只有 `{kind, text}`，**无偏移信息**）→ **只�
 
 **范围**：3A 阅读纵深（F-09 脚注 → F-10 图片放大 → F-08 历史回跳 → F-12 阅读统计 → F-11 Book Map/Page Browser → **F-21 跨端定位串收敛治理**）→ 3B 生态（F-14 插件 UI → F-13 局域网同步 UI）→ **3C 可选：方案 B 后端搜索索引接线**（仅当实测 foliate 全书搜索在典型大书上超过可接受阈值时才启动）
 
-> 3A 是线性增强链，脚注/图片放大是低成本快赢，Book Map 因为要做离屏渲染缓存层必须放在 3A 最后（它同时是 F-12 的数据来源）。**F-21 跨端定位串收敛治理放 3A 末尾**——它把 P0-f 已生效的兜底逻辑收敛成单一入口，属技术债清理，不阻塞前序功能。
+> 3A 是线性增强链，脚注/图片放大是低成本快赢，Book Map 因为要做离屏渲染缓存层必须放在 3A 最后（它同时是 F-12 的数据来源）。**F-21 跨端定位串收敛治理放 3A 末尾（已落地，3A 收官）**——它把 P0-f 已生效的兜底逻辑收敛成单一入口，属技术债清理，不阻塞前序功能。
 > **3C 是真正的可选项**：把 `booksearch.py` 接到 `kb_core.py`（4 层接线）+ 为 sidecar 引入线程池，**6–8 人日**。它只在「foliate 全书搜索实测超阈值」时才值得做；不启动也不影响 P0 交付。
 > 3B 两项**后端全部就绪**，纯前端 + kb_core 注册，可独立插队到任意批次，取决于是否急着要插件/同步。
 
