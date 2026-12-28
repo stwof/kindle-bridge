@@ -5,6 +5,7 @@ import LastRead from "./pages/LastRead";
 import Reader from "./pages/Reader";
 import { Dashboard, Freebooks, Guide, Notes, Vocab } from "./pages/Panels";
 import Stats from "./pages/Stats";
+import Plugins from "./pages/Plugins";
 import { Convert, Deliver, Export, Voice } from "./pages/Tools";
 import "./styles/tokens.css";
 import "./styles/base.css";
@@ -45,6 +46,7 @@ const NAV_GROUPS = [
     items: [
       { name: "freebooks", label: "公版书", href: "#/freebooks" },
       { name: "voice", label: "朗读", href: "#/voice" },
+      { name: "plugins", label: "插件", href: "#/plugins" },
       { name: "guide", label: "指南", href: "#/guide" },
     ],
   },
@@ -62,6 +64,7 @@ const ROUTES: Record<string, ComponentType> = {
   export: Export,
   freebooks: Freebooks,
   voice: Voice,
+  plugins: Plugins,
   guide: Guide,
 };
 

@@ -23,6 +23,8 @@ import type {
   MigrateResult,
   MigrateStatus,
   Overview,
+  PluginActionResult,
+  PluginView,
   ResolveInfo,
   StatsOverview,
   TtsSynth,
@@ -220,6 +222,11 @@ export const api = {
   removeAnnotation: (key: string, id: string) =>
     coreCall<{ ok: boolean }>("annotation.remove", { key, id }),
   lookup: (word: string) => coreCall<DictResult>("dict.lookup", { word }),
+  pluginsList: () => coreCall<PluginView>("plugins.list"),
+  pluginsGate: (enabled: boolean) =>
+    coreCall<PluginActionResult>("plugins.gateSet", { enabled }),
+  pluginsSetEnabled: (id: string, enabled: boolean) =>
+    coreCall<PluginActionResult>("plugins.setEnabled", { id, enabled }),
 };
 
 export const bookUrl = (key: string) =>

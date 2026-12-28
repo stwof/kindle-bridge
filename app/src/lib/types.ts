@@ -243,6 +243,42 @@ export type ResolveInfo = {
   char?: number;
 };
 
+/** F-14：对外只开放 booksource + dictionary 两个扩展点。 */
+export type PluginItem = {
+  id: string;
+  name: string;
+  kind: string;
+  version: string;
+  description: string;
+  source: "user" | "builtin";
+  enabled: boolean;
+  error: string;
+  public?: boolean;
+};
+
+export type PluginView = {
+  dir: string;
+  gate: boolean;
+  publicKinds: string[];
+  reservedKinds: string[];
+  items: PluginItem[];
+  builtins: PluginItem[];
+};
+
+export type PluginActionResult = {
+  ok: boolean;
+  gate?: boolean;
+  error?: string;
+  id?: string;
+  enabled?: boolean;
+  restartRequired?: boolean;
+  bootstrap?: {
+    applied: string[];
+    failed: { id: string; error: string }[];
+    skipped: number;
+  };
+};
+
 /** Rust ensure_book 命令（TXT/MOBI → EPUB 转换）。 */
 export type EnsureResult = {
   ok: boolean;

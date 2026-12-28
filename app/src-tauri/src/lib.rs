@@ -71,6 +71,9 @@ const METHODS: &[(&str, u64)] = &[
     ("free.enqueue", 20),
     ("migrate.status", 20),
     ("dict.lookup", 20),
+    ("plugins.list", 20),
+    ("plugins.gateSet", 20),
+    ("plugins.setEnabled", 20),
 ];
 
 /// 查方法表：未登记的方法一律拒绝；登记的同时给出该方法的超时。

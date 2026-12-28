@@ -311,6 +311,13 @@ export function Guide() {
           </p>
         </section>
         <section>
+          <h2>插件管理</h2>
+          <p className="muted">
+            对外仅开放书源与词典两类扩展点，默认关闭；在顶部「插件」页显式开启并管理。
+            插件只声明不执行外部代码，详见该页安全边界说明。
+          </p>
+        </section>
+        <section>
           <h2>检查更新</h2>
           <UpdateCard />
         </section>

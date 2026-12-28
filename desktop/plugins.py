@@ -37,6 +37,12 @@ from dataclasses import dataclass, field
 from kindle import paths as paths_mod
 
 KINDS = ("theme", "booksource", "dictionary", "format")
+# F-14 已拍板：对外可安装的扩展点只开放 booksource + dictionary。
+# theme / format 保留协议位（Tk 内部注册机制不动），但不在公开面板出现，
+# 也不允许通过公开接口启用。
+PUBLIC_KINDS = ("booksource", "dictionary")
+RESERVED_KINDS = ("theme", "format")
+_GATE_FILE = "gate.json"                  # 总开关：默认关闭，显式开启才 bootstrap
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 # 允许测试把插件目录指到临时目录；生产路径永远来自 paths_mod.data_dir()
@@ -152,6 +158,106 @@ def builtins() -> list[Plugin]:
 def all_plugins(directory: str | None = None) -> list[Plugin]:
     """内置 + 用户插件，供 UI 列表展示。"""
     return builtins() + discover(directory)
+
+
+def gate_path(directory: str | None = None) -> str:
+    """F-14 总开关路径（独立于 enabled.json，避免污染插件状态表）。"""
+    return os.path.join(directory or plugin_dir(), _GATE_FILE)
+
+
+def gate_state(directory: str | None = None) -> bool:
+    """用户插件总开关。**默认关闭**：零云底线要求显式开启才生效。"""
+    data = _read_json(gate_path(directory))
+    return bool(isinstance(data, dict) and data.get("enabled"))
+
+
+def set_gate(enabled: bool, directory: str | None = None) -> dict:
+    """显式开启/关闭用户插件总开关。开启时立即 bootstrap 生效。
+
+    关闭时已注入的书源/词表无法从进程内注册表撤回，需重启程序才完全撤销，
+    因此返回 ``restartRequired`` 供 UI 提示。
+    """
+    base = directory or plugin_dir()
+    enabled = bool(enabled)
+    try:
+        os.makedirs(base, exist_ok=True)
+        tmp = gate_path(base) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"enabled": enabled}, f, ensure_ascii=False)
+        os.replace(tmp, gate_path(base))
+    except OSError as exc:
+        return {"ok": False, "error": f"无法写入总开关：{exc}"}
+    res: dict = {"ok": True, "gate": enabled, "restartRequired": not enabled}
+    if enabled:
+        with _LOCK:
+            _DONE.clear()
+        res["bootstrap"] = bootstrap(base)
+    return res
+
+
+def public_view(directory: str | None = None) -> dict:
+    """F-14 面板数据：对外扩展点注册表 + 总开关 + 用户插件 + 只读内置能力。
+
+    与前端 `lib/pluginKinds.ts` 的 PUBLIC_PLUGIN_KINDS 严格对齐：
+      * 只把 ``PUBLIC_KINDS`` 当作可安装的扩展点；
+      * 保留协议位的合法 manifest（theme/format）带「暂未对外开放」原因展示，
+        既不让用户误以为可用，也不出现「后端认、前端不认」的沉默条目；
+      * 坏 manifest（未知 kind / 缺文件 / id 非法 / payload 非对象）原样带 error。
+    """
+    base = directory or plugin_dir()
+    gate = gate_state(base)
+    items: list[dict] = []
+    for p in discover(base):
+        d = p.to_dict()
+        if d["error"]:
+            d["enabled"] = False
+            d["public"] = False
+        elif p.kind not in PUBLIC_KINDS:
+            d["error"] = f"扩展点暂未对外开放：{p.kind}（保留协议位）"
+            d["enabled"] = False
+            d["public"] = False
+        else:
+            d["public"] = True
+            d["enabled"] = gate and p.enabled
+        items.append(d)
+    builtin_items = [
+        p.to_dict() for p in builtins() if p.kind in PUBLIC_KINDS
+    ]
+    return {
+        "dir": base,
+        "gate": gate,
+        "publicKinds": list(PUBLIC_KINDS),
+        "reservedKinds": list(RESERVED_KINDS),
+        "items": items,
+        "builtins": builtin_items,
+    }
+
+
+def public_set_enabled(plugin_id: str, enabled: bool,
+                       directory: str | None = None) -> dict:
+    """面板启停入口：受总开关与公开扩展点约束，启用时立即 bootstrap。"""
+    base = directory or plugin_dir()
+    gate = gate_state(base)
+    enabled = bool(enabled)
+    if enabled and not gate:
+        return {"ok": False, "gate": False, "error": "请先开启插件总开关"}
+    found = next((p for p in discover(base) if p.id == plugin_id), None)
+    if found is None:
+        return {"ok": False, "gate": gate, "error": "未找到该插件"}
+    if found.error:
+        return {"ok": False, "gate": gate, "error": found.error}
+    if found.kind not in PUBLIC_KINDS:
+        return {"ok": False, "gate": gate,
+                "error": f"扩展点暂未对外开放：{found.kind}（保留协议位）"}
+    if not set_enabled(plugin_id, enabled, base):
+        return {"ok": False, "gate": gate, "error": "无法写入插件状态文件"}
+    res: dict = {"ok": True, "gate": gate, "id": plugin_id,
+                 "enabled": enabled, "restartRequired": not enabled}
+    if enabled and gate:
+        with _LOCK:
+            _DONE.clear()
+        res["bootstrap"] = bootstrap(base)
+    return res
 
 
 def set_enabled(plugin_id: str, enabled: bool, directory: str | None = None) -> bool:

@@ -82,6 +82,11 @@ if _annot_override:
 _stats_override = os.environ.get("KB_STATS_FILE")
 if _stats_override:
     svc.reader_mod.STATS_PATH = _stats_override
+_plugin_dir_override = os.environ.get("KB_PLUGIN_DIR")
+if _plugin_dir_override:
+    from desktop import plugins as _plugins  # noqa: E402
+
+    _plugins.set_plugin_dir(_plugin_dir_override)
 
 VERSION = "0.2.0"
 
@@ -1116,6 +1121,31 @@ def m_dict_lookup(params: dict) -> dict:
     return svc.dict_lookup(word)
 
 
+@method("plugins.list")
+def m_plugins_list(params: dict) -> dict:
+    """F-14：面板数据（对外扩展点注册表 + 总开关 + 用户插件 + 内置能力）。"""
+    from desktop import plugins as plugins_mod
+
+    return plugins_mod.public_view()
+
+
+@method("plugins.gateSet")
+def m_plugins_gate_set(params: dict) -> dict:
+    """F-14：显式开启/关闭用户插件总开关（默认关闭）。"""
+    from desktop import plugins as plugins_mod
+
+    return plugins_mod.set_gate(bool(params.get("enabled")))
+
+
+@method("plugins.setEnabled")
+def m_plugins_set_enabled(params: dict) -> dict:
+    """F-14：启停单个用户插件；受总开关与公开扩展点约束。"""
+    from desktop import plugins as plugins_mod
+
+    return plugins_mod.public_set_enabled(
+        str(params.get("id") or ""), bool(params.get("enabled")))
+
+
 def _respond(payload: dict) -> None:
     sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
     sys.stdout.flush()
@@ -1124,12 +1154,14 @@ def _respond(payload: dict) -> None:
 def main() -> int:
     svc.ensure_dirs()
     # 装用户插件（声明式 JSON manifest，不执行插件代码）。
+    # F-14 零云底线：总开关默认关闭，用户显式开启后才 bootstrap；
     # 必须在此之前完成：dictdata 扩展点会替换查词词表，freebooks 扩展点会注入
     # 书源，theme/convert 扩展点在首个业务调用时读取——漏调会让插件静默不生效。
     # 失败已隔离，不影响 sidecar 启动。
     try:
         from desktop import plugins as plugins_mod
-        plugins_mod.bootstrap()
+        if plugins_mod.gate_state():
+            plugins_mod.bootstrap()
     except Exception:  # noqa: BLE001 - 插件失败不能拖垮 sidecar
         traceback.print_exc(file=sys.stderr)
     # 启动即告诉 Rust 就绪；前端不必等第一次业务调用

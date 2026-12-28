@@ -1431,3 +1431,123 @@
   height: 100%;
   border-radius: 2px;
 }
+
+/* ---- F-14 插件管理 ---- */
+.plugin-banner,
+.plugin-gate,
+.plugin-section {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--card);
+}
+
+.plugin-banner h2,
+.plugin-gate h2,
+.plugin-section h2 {
+  margin: 0 0 8px;
+  font-size: var(--fs-lg);
+}
+
+.plugin-banner p,
+.plugin-gate p,
+.plugin-section p {
+  margin: 0 0 6px;
+}
+
+.plugin-banner p:last-child,
+.plugin-gate p:last-child,
+.plugin-section p:last-child {
+  margin-bottom: 0;
+}
+
+.plugin-warn {
+  color: var(--warn);
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  font-size: var(--fs-base);
+}
+
+.plugin-gate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.plugin-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plugin-note {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--r-sm);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: var(--fs-base);
+}
+
+.plugin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plugin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--soft);
+}
+
+.plugin-row.plugin-bad {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+}
+
+.plugin-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plugin-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plugin-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: var(--fs-xs);
+  margin-left: 4px;
+}
+
+.plugin-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-base);
+}
+
+.plugin-row button {
+  flex: 0 0 auto;
+}
