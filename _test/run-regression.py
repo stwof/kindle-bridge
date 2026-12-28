@@ -101,6 +101,7 @@ PY_TESTS = [
     ("P0-f界面层", ["test-p0f-ui.py"]),
     ("历史位置与阅读统计", ["test-history-stats.py"]),
     ("Book Map每页停留", ["test-bookmap.py"]),
+    ("F-21定位串收敛", ["test-f21-locator.py"]),
     ("阅读器增强(搜索/书签)", ["test-search-bookmarks.py"]),
     ("桌面版(内核/界面)", ["test-desktop.py"]),
     ("UI组件库", ["test-components.py"]),
@@ -165,13 +166,15 @@ NODE_TESTS = [
     ("历史位置与阅读统计(浏览器实测)", ["f08-f12-verify.mjs"], 300),
     # F-11 Book Map 缩略图网格：300 页探针 EPUB + 真实 Edge + CDP
     ("书页地图(浏览器实测)", ["f11-verify.mjs"], 300),
+    # F-21 跨端定位串收敛：统一 locator.resolve + useLocator（真实 Edge + CDP）
+    ("定位串收敛(浏览器实测)", ["f21-verify.mjs"], 300),
 ]
 
 
 # 界面层套件需要 ttkbootstrap（系统 Python 没装）——
 # 必须用项目虚拟环境的解释器，否则整套回归会在模拟上报错。
 VENV_PY = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
-VENV_LABELS = {"P0-f界面层"}
+VENV_LABELS = {"P0-f界面层", "F-21定位串收敛"}
 
 
 def py_for(label: str) -> str:

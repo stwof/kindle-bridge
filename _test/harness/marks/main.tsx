@@ -9,12 +9,14 @@
 //    所以提示语只能说「定位到文中相同段落」。
 //  * 后端 snippet 是「段落内 24 字窗口」→ 必须用 fixture 里**真实存在**的正文。
 //
-// Tauri IPC 用 stub 顶掉：progress.resolve 返回可控的 href/snippet，
+// Tauri IPC 用 stub 顶掉：locator.resolve（兼容旧 progress.resolve）返回可控的 href/snippet，
 // 并记录调用次数（断言「走了 resolve 链路」而不是「碰巧跳对了」）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "foliate-js/view.js";
 import { useMarks } from "../src/pages/reader/useMarks";
+import { useLocator, locatorKind, noticeForLocator } from "../src/pages/reader/useLocator";
+import { useReadHistory } from "../src/pages/reader/useReadHistory";
 
 const KEY = "p0f-marks-key";
 
@@ -35,6 +37,7 @@ let resolveReply: ResolveReply = {
 };
 // resolve 调用计数（断言「走了 resolve 链路」）
 let resolveCalls = 0;
+const resolveArgs: any[] = [];
 // 书签列表（测试里改）
 let bookmarks: any[] = [];
 // 记录 goTo 的参数（回归：CFI 书签跳转行为不得变化）
@@ -48,6 +51,7 @@ let notices: string[] = [];
   setResolve: (r: ResolveReply) => { resolveReply = r; },
   setBookmarks: (b: any[]) => { bookmarks = b; },
   resolveCalls: () => resolveCalls,
+  resolveArgs: () => resolveArgs.slice(),
   goToCalls: () => goToCalls.slice(),
   notices: () => notices.slice(),
   view: () => viewRef,
@@ -71,8 +75,9 @@ let notices: string[] = [];
       const p = args?.params || {};
       if (m === "bookmark.list") return bookmarks;
       if (m === "annotation.list") return [];
-      if (m === "progress.resolve") {
+      if (m === "locator.resolve" || m === "progress.resolve") {
         resolveCalls += 1;
+        resolveArgs.push({ method: m, ...p });
         return resolveReply;
       }
       if (m === "progress.set") return { ok: true };
@@ -101,6 +106,9 @@ function App({ bookUrl }: { bookUrl: string }) {
   }, []);
 
   const marks = useMarks(KEY, localViewRef, () => {}, onNotice);
+  // F-21：统一 locator 入口与历史跳转也接入同一 harness（共用 __mk 的 IPC stub）
+  const locator = useLocator(KEY, localViewRef, onNotice);
+  const history = useReadHistory(KEY, localViewRef, onNotice);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,6 +142,18 @@ function App({ bookUrl }: { bookUrl: string }) {
   // 暴露 marks 供 CDP 调用
   useEffect(() => {
     (window as any).__marks = marks;
+    (window as any).__f21 = {
+      kind: locatorKind,
+      notice: noticeForLocator,
+      locate: (loc: string, opts?: any) => locator.locate(loc, opts),
+      jumpTo: (loc: string, intent?: any) => locator.jumpTo(loc, intent),
+      historyJumpTo: (item: any) => history.jumpTo(item),
+      resolveArgs: () => resolveArgs.slice(),
+      resolveCalls: () => resolveCalls,
+      notices: () => notices.slice(),
+      goToCalls: () => goToCalls.slice(),
+      setResolve: (r: ResolveReply) => { resolveReply = r; },
+    };
     (window as any).__ready = ready;
     (window as any).__viewErr = viewErr;
   });
