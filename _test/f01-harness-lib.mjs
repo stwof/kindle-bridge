@@ -48,11 +48,17 @@ export function buildHarness(kind) {
   for (const f of fs.readdirSync(src)) {
     fs.copyFileSync(path.join(src, f), path.join(stage, f));
   }
+  // 有 shim 的 harness（如 F-14 插件管理）把 Tauri invoke 桥到真实 kb_core.py
+  const shim = path.join(stage, "tauri-core-shim.ts");
+  const alias = fs.existsSync(shim)
+    ? `resolve: { alias: { "@tauri-apps/api/core": ${JSON.stringify(shim)} } },`
+    : "";
   const cfg = `import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 export default defineConfig({
   root: ${JSON.stringify(stage)},
   plugins: [react()],
+  ${alias}
   // 不能开 emptyOutDir：out/ 里累积的旧产物会超过环境的批量删除阈值（50 文件），
   // vite 清空时被 [safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] 拦截 →
   // "Build failed in ~190ms"，表现为「单独跑通过、串在搜索后面就挂」。

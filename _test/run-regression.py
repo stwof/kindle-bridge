@@ -119,6 +119,7 @@ PY_TESTS = [
     ("自动更新", ["test-updater.py"]),
     ("排版引擎PoC", ["test-poc.py"]),
     ("插件系统", ["test-plugins.py"]),
+    ("F-14 插件管理门控", ["test-f14-plugins.py"]),
     ("视觉回归基线", ["visual_regression.py"]),
     ("P3核心单测", ["../tests/test_p3_core.py"]),
     ("局域网同步", ["test-lansync.py"]),
@@ -168,6 +169,8 @@ NODE_TESTS = [
     ("书页地图(浏览器实测)", ["f11-verify.mjs"], 300),
     # F-21 跨端定位串收敛：统一 locator.resolve + useLocator（真实 Edge + CDP）
     ("定位串收敛(浏览器实测)", ["f21-verify.mjs"], 300),
+    # F-14 插件管理 UI：真实 Plugins.tsx + 真实 kb_core.py 子进程（真实 Edge + CDP）
+    ("插件管理(浏览器实测)", ["f14-verify.mjs"], 300),
 ]
 
 
